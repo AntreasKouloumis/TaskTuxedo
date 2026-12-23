@@ -140,19 +140,19 @@ class BubbleService : Service() {
             val mid = width / 2f
             if (talking || late) {
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 3 * unit
+                paint.strokeWidth = 2.5f * unit
                 paint.color = context.getColor(if (talking) R.color.fire else R.color.late)
-                canvas.drawCircle(mid, mid, SIZE / 2 * unit + 1.5f * unit, paint)
+                canvas.drawCircle(mid, mid, SIZE / 2 * unit + 1.25f * unit, paint)
             }
-            if (open > 0) pill(canvas, open.toString(), mid + 22 * unit, mid - 22 * unit, if (late) R.color.late else R.color.fire, R.color.room)
+            if (open > 0) pill(canvas, open.toString(), mid + 16.5f * unit, mid - 16.5f * unit, if (late) R.color.late else R.color.fire, R.color.room)
         }
 
         private fun pill(canvas: Canvas, text: String, x: Float, y: Float, back: Int, ink: Int) {
-            paint.textSize = 11.5f * unit
+            paint.textSize = 10 * unit
             paint.typeface = Typeface.DEFAULT_BOLD
             paint.textAlign = Paint.Align.CENTER
-            val high = 8 * unit
-            val wide = maxOf(high, paint.measureText(text) / 2 + 4.5f * unit)
+            val high = 7 * unit
+            val wide = maxOf(high, paint.measureText(text) / 2 + 3.5f * unit)
             fill(back)
             canvas.drawRoundRect(x - wide, y - high, x + wide, y + high, high, high, paint)
             fill(ink)
@@ -287,7 +287,7 @@ class BubbleService : Service() {
             y.advance(seconds)
             // A bounce may go a little over the edge, never out of sight
             val screen = screen()
-            val over = dp(16).toFloat()
+            val over = dp(12).toFloat()
             x.keepIn(-over, screen.width() - dp(SIZE) + over)
             y.keepIn(0f, (screen.height() - dp(SIZE)).toFloat())
             move(Math.round(x.at), Math.round(y.at))
@@ -352,7 +352,7 @@ class BubbleService : Service() {
             if (near != held) {
                 held = near
                 if (near) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                scale(if (near) 0.62f else 1.06f, 160, OvershootInterpolator(2f)) {}
+                scale(if (near) 0.8f else 1.06f, 160, OvershootInterpolator(2f)) {}
             }
             when {
                 near -> crossAt().let { (cx, cy) -> glide.to(cx - dp(SIZE) / 2, cy - dp(SIZE) / 2) }
@@ -424,11 +424,11 @@ class BubbleService : Service() {
 
     companion object {
         const val OFF = "off"
-        private const val SIZE = 56
+        private const val SIZE = 42
 
         /** Milliseconds before a press counts as talking. */
         private const val HOLD = 300L
-        private const val ROOM = 14
+        private const val ROOM = 11
         private const val CROSS = 72
         private const val CROSS_WINDOW = 200
         private const val EDGE = 8

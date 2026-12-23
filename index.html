@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07060d">
+<title>SleeperState</title>
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="app">
+  <header>
+    <div id="open"><b id="count" class="sr">0</b><span>open</span></div>
+    <div id="clock"><b id="left" class="sr"></b><span>until midnight</span></div>
+    <button id="gear" type="button" aria-label="Settings" title="Settings"></button>
+  </header>
+  <section id="secret" aria-label="Secret Objective"></section>
+  <div id="desk"><main id="dossier" aria-label="Objectives"></main></div>
+  <div id="radio">
+    <div id="lcd"><p id="line" aria-live="polite"></p><p id="heard" aria-live="polite"></p><button id="undo" type="button" hidden>Undo</button></div>
+    <button id="log" type="button" aria-pressed="false">Log</button>
+    <button id="talk" type="button"><span>Hold to talk</span></button>
+    <aside id="lab" hidden aria-label="Test lab">
+      <p>Test lab. Nothing here touches your real objectives.</p>
+      <form><input id="said" type="text" autocomplete="off" aria-label="What you would say" placeholder="call the dentist this week, next, buy milk today"><button>Say it</button></form>
+      <button id="labHour" type="button">An hour later</button><button id="labDay" type="button">Tomorrow</button><button id="labLeave" type="button">Leave</button>
+    </aside>
+  </div>
+  <div id="dim" aria-hidden="true"></div>
+</div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="flash" aria-hidden="true"></div>
+<div id="stamp" aria-hidden="true" hidden></div>
+
+<dialog id="settings" tabindex="-1" autofocus aria-labelledby="setTitle">
+  <header><img src="icon.png" alt=""><h2 id="setTitle">SleeperState</h2><button class="shut" type="button" aria-label="Close"></button></header>
+  <div class="body">
+    <nav role="tablist" aria-label="Settings">
+      <button type="button" role="tab" aria-controls="pageGeneral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.13 10.03L21.86 10.31L21.86 13.69L19.13 13.97L18.44 15.65L20.17 17.77L17.77 20.17L15.65 18.44L13.97 19.13L13.69 21.86L10.31 21.86L10.03 19.13L8.35 18.44L6.23 20.17L3.83 17.77L5.56 15.65L4.87 13.97L2.14 13.69L2.14 10.31L4.87 10.03L5.56 8.35L3.83 6.23L6.23 3.83L8.35 5.56L10.03 4.87L10.31 2.14L13.69 2.14L13.97 4.87L15.65 5.56L17.77 3.83L20.17 6.23L18.44 8.35Z"/><circle cx="12" cy="12" r="3.2"/></svg>General</button>
+      <button type="button" role="tab" aria-controls="pagePool"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.500h18v13H3zM3 6l9 7 9-7"/></svg>Secret</button>
+      <button type="button" role="tab" aria-controls="pageLink" id="linkTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg><span></span></button>
+      <button type="button" role="tab" aria-controls="pageLab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.5L4.5 19a1.4 1.4 0 0 0 1.2 2h12.6a1.4 1.4 0 0 0 1.2-2L14 9.5V3M7.5 15h9"/></svg>Test lab</button>
+    </nav>
+    <div class="pages">
+      <section id="pageGeneral" role="tabpanel" aria-label="General">
+        <div class="card">
+          <p id="typeRow"><input id="typed" type="text" maxlength="300" autocomplete="off" aria-label="New objective" placeholder="New objective"><button id="typeIt" class="main" type="button">Add</button></p>
+          <p id="typedNote" aria-live="polite"></p>
+        </div>
+        <div class="card">
+          <label>Sound <input id="sound" type="checkbox"></label>
+          <label id="bubbleRow" hidden><span></span> <input id="bubble" type="checkbox"></label>
+          <label id="nagsRow" hidden>Reminders <input id="nags" type="checkbox"></label>
+          <label id="startupRow" hidden>Start with Windows <input id="startup" type="checkbox"></label>
+        </div>
+        <div class="card" id="place" hidden>
+          <label>Position <select id="corner"><option value="BottomLeft">Bottom left corner</option><option value="BottomRight">Bottom right corner</option><option value="TopLeft">Top left corner</option><option value="TopRight">Top right corner</option><option value="Free">Free</option></select></label>
+          <label>Padding X <input id="padX" type="number" min="0" max="9999"></label>
+          <label>Padding Y <input id="padY" type="number" min="0" max="9999"></label>
+          <label>Big window <input id="big" type="checkbox"></label>
+        </div>
+      </section>
+      <section id="pagePool" role="tabpanel" aria-label="Secret Objectives">
+        <div class="card" id="quotes">
+          <h3>One of these each day <button id="addSecret" type="button">Add</button></h3>
+          <ul id="pool"></ul>
+          <p>Bring back the original ones and seal today's again <button id="resetPool" type="button">Reset</button></p>
+        </div>
+      </section>
+      <section id="pageLink" role="tabpanel">
+        <div class="card">
+          <p id="pairRow">New phone <button id="pairNew" class="main" type="button">Pair a phone</button></p>
+          <p id="linkRow"><span id="linkInfo"></span> <button id="link" type="button"></button></p>
+        </div>
+        <div class="card" id="relayCard" hidden>
+          <p id="relayRow">Relay <button id="relayChange" type="button" aria-label="Change the relay address">Change</button></p>
+          <label id="relayField" hidden>Relay address <input id="relay" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="Set up by LaunchWick"></label>
+        </div>
+      </section>
+      <section id="pageLab" role="tabpanel" aria-label="Test lab">
+        <div class="card"><p><span>Type what you would say, and jump ahead in time. Your real objectives stay untouched.</span> <button id="labToggle" type="button">Open</button></p></div>
+      </section>
+    </div>
+  </div>
+  <footer><div class="credit"><svg viewBox="43.75 33.16 112.5 133.68" aria-hidden="true"><path d="M58.75,162.82l-15,4.02s15-4.02,15.01-107.55l7.54,12.85c14.7,25.06,32.58,79.93-7.54,90.68Z M83.62,101.66s14.18,24.28,5.13,42.76l24.87-50.8-14.21-24.21-15.79,32.25Z M141.25,37.18c-52.5,14.07-35.18,43.04-27.63,56.44,27.63-56.44,42.63-60.46,42.63-60.46l-15,4.02Z M141.25 140.71 88.75 51.25 58.75 59.29 111.25 148.75 141.25 140.71Z"/></svg><p>SleeperState 0.1.0 by Antreas Kouloumis<a href="https://www.antreaskouloumis.com" target="_blank" rel="noopener">antreaskouloumis.com</a></p></div><form method="dialog"><button class="main">Save</button><button class="cancel" type="button">Cancel</button></form></footer>
+</dialog>
+
+<dialog id="pair" tabindex="-1" autofocus aria-labelledby="pairTitle">
+  <header><img src="icon.png" alt=""><h2 id="pairTitle">Pair a phone</h2><button class="shut" type="button" aria-label="Close"></button></header>
+  <div class="body"><p class="help" id="pairHelp"></p><canvas id="code" role="img" aria-label="Pairing code"></canvas></div>
+</dialog>
+
+<script src="logic.js"></script>
+<script src="speech.js"></script>
+<script src="sync.js"></script>
+<script src="qr.js"></script>
+<script src="audio.js"></script>
+<script src="fx.js"></script>
+<script src="gl.js"></script>
+<script src="holo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

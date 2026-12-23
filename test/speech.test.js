@@ -1,0 +1,28 @@
+const test = require('node:test');
+const assert = require('node:assert');
+require('../logic.js');
+require('../speech.js');
+const { Logic: L, Speech: S } = globalThis;
+const now = new Date(2026, 11, 23, 9).getTime();
+const hear = (said) => S.parse(said, now).map((x) => x.secret ? `secret: ${x.secret}` : `${x.text} | ${x.due ? L.pileOf(x, now) + ' ' + L.left(x.due, now) : '-'}`);
+const same = (said, ...want) => test(said, () => assert.deepEqual(hear(said), want));
+
+same('call the dentist this week next buy milk today', 'Call the dentist | week Sun', 'Buy milk | day 14h');
+same('Uh, call the dentist, no wait, Thursday.', 'Call the dentist | week Thu');
+same('um I need to send the the invoice in the next hour', 'Send the invoice | hour 1h');
+same('buy a plant', 'Buy a plant | -');
+same('today buy milk and eggs', 'Buy milk and eggs | day 14h');
+same('book the flight by the end of the month and next pay rent by the end of the day', 'Book the flight | month 31 Dec', 'Pay rent | day 14h');
+same('plan the trip next week', 'Plan the trip | month 3 Jan');
+same('ask about the next train', 'Ask about the next train | -');
+same('park next to the bank', 'Park next to the bank | -');
+same('Call Bob. Buy milk tomorrow. Email Dr. Smith.', 'Call Bob | -', 'Buy milk | week Thu', 'Email Dr. Smith | -');
+same('call Bob no wait call Rob today', 'Call Rob | day 14h');
+same('read the article about today in history', 'Read the article about today in history | -');
+same('secret objective sing in public', 'secret: Sing in public');
+same('this week', ' | week Sun');
+same('call the umbrella shop now', 'Call the umbrella shop | hour 1h');
+same('uh um');
+same('');
+same('buy the present for Sunday', 'Buy the present | week Sun');
+same('clean the car next task water the plants urgently', 'Clean the car | -', 'Water the plants | hour 1h');

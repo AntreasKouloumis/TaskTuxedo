@@ -25,7 +25,9 @@
     state = merged; save(); paint();
   }
   // Rows under a finger stay where they are
-  function paint() { if (talk || drag || press) setTimeout(paint, 300); else drawAll(); }
+  let burning = 0;
+  const hands = () => talk || drag || press || burning;
+  function paint() { if (hands()) setTimeout(paint, 300); else drawAll(); }
   const make = (tag, name, text) => { const e = document.createElement(tag); if (name) e.className = name; if (text != null) e.textContent = text; return e; };
   const button = (text, name, act) => { const b = make('button', name, text); b.type = 'button'; b.onclick = (e) => { e.stopPropagation(); act(); }; return b; };
   const buzz = (ms) => { if (phone) phone.buzz(String(ms)); else if (navigator.vibrate) navigator.vibrate(ms); };
@@ -83,7 +85,7 @@
   function tick() {
     setTimeout(tick, 1000 - now() % 1000 + 5);
     if (document.hidden) return;
-    if (state.secret && state.secret.day < L.dayKey(now()) && !talk && !drag && !press) drawAll(); else Holo.clock(L.endOfDay(now()) + 1 - now());
+    if (state.secret && state.secret.day < L.dayKey(now()) && !hands()) drawAll(); else Holo.clock(L.endOfDay(now()) + 1 - now());
   }
   function drawAll(fresh = []) {
     if (L.wake(state, now())) save();
@@ -98,7 +100,7 @@
       s.append(h, ul); return s;
     });
     const gone = L.redacted(state, now());
-    if (gone.length && !logOn) { const s = make('section', 'pile'), ul = make('ul'); ul.append(...gone.map((t) => row(t, []))); s.append(make('h2', '', 'Redacted today'), ul); parts.push(s); }
+    if (gone.length && !logOn) { const s = make('section', 'pile'), h = make('h2', '', 'Redacted today'), ul = make('ul'); h.append(make('span', '', 'earlier days: Log')); ul.append(...gone.map((t) => row(t, []))); s.append(h, ul); parts.push(s); }
     const top = $('dossier').scrollTop;
     $('dossier').replaceChildren(...parts); $('dossier').scrollTop = top;
     drawSecret();
@@ -140,8 +142,8 @@
   }
   function doneSecret() { L.endSecret(state, now(), true); save(); drawAll(); Holo.twirl(2); Holo.flare(); stamp('Objective complete'); }
   function swapSecret() {
-    L.swap(state, now()); save(); Sound.tear(); buzz(30); drawAll(); Holo.twirl(-1); Holo.flare(.7);
-    const p = $('secret').querySelector('.order'), [x, y] = Fx.middle($('secret')); Fx.sparks(x, y, 26, .8); Holo.decode(p, state.secret.text, 800);
+    L.swap(state, now()); save(); buzz(30); drawAll(); Holo.twirl(-1);
+    const [x, y] = Fx.middle($('secret')); Fx.sparks(x, y, 26, .8);
     say('New orders. There is no second swap.');
   }
   Holo.tap = openSecret;
@@ -149,7 +151,7 @@
     Holo.stamp(text, () => { const x = innerWidth / 2, y = innerHeight * .42; Sound.stamp(); Fx.shake(1.3); Fx.ring(x, y, 400); Fx.sparks(x, y, 48); Fx.foil(x, y, 60, 1.1); buzz([80, 40, 40]); });
   }
 
-  // ---- Finishing, moving, scrubbing ----
+  // ---- Finishing, moving, burning ----
   function offerUndo(before) {
     undo = L.undoOf(before, state); $('undo').hidden = false;
     clearTimeout(undoTimer); undoTimer = setTimeout(() => { $('undo').hidden = true; Holo.changed(); }, 6000);
@@ -166,17 +168,25 @@
     const r = li.querySelector('.text').getBoundingClientRect();
     setTimeout(() => { const y = r.top + r.height / 2; Fx.chips(r.right, y, 16, '#5b2fb0'); Fx.sparks(r.right, y, 14, .55); Fx.chips(r.left + r.width / 2, y, 10, '#2a1650', .7); Fx.shake(.3); }, 110);
     setTimeout(() => {
-      if (!talk && !drag) drawAll();
+      paint();
       if (!L.open(state, now()).length) stamp('All clear');
     }, 340);
     offerUndo(before);
   }
 
-  // A tap finishes, holding says it again, the dots move it
+  /** Gone for good, unless Undo brings it back. */
+  function burn(id) {
+    const before = structuredClone(state);
+    burning++; L.scrub(state, now(), id); save(); Sound.burn(); buzz([30, 40, 20, 40, 20, 40, 60]); Fx.shake(.25);
+    say('Burned. It never existed.'); offerUndo(before);
+    return Holo.burn(id).then(() => { burning--; paint(); });
+  }
+
+  // A tap finishes, holding says it again, the dots or a pull to the right move it, a swipe to the left burns it
   let press = null;
   $('dossier').addEventListener('pointerdown', (e) => {
     const li = e.target.closest('.row');
-    if (!li || e.button || talk || drag || logOn) return;
+    if (!li || e.button || talk || drag || !L.find(state, li.dataset.id)) return;
     const id = li.dataset.id;
     if (e.target.closest('.grip')) { e.preventDefault(); startDrag(id, e); return; }
     press = { id, x: e.clientX, y: e.clientY };
@@ -189,38 +199,67 @@
   });
   $('dossier').addEventListener('keydown', (e) => { const li = e.target.closest('.row'); if (li && e.target.matches('.text') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); finish(li.dataset.id); } });
   $('dossier').addEventListener('contextmenu', (e) => e.preventDefault());
-  const letGo = () => { if (press) { clearTimeout(press.timer); press = null; } };
+  const letGo = () => { if (press) { clearTimeout(press.timer); if (press.swipe) { document.body.classList.remove('swiping'); Holo.swipe(press.id, 0); clearTimeout(lineTimer); lineTimer = 0; print(logOn ? logLine() : standing()); } press = null; } };
+  function moveSwipe(e) {
+    const x = Math.min(0, e.clientX - press.x), y = Math.abs(e.clientY - press.y), { id } = press;
+    // Pulled far up or down, it is meant for one of the corners
+    if (y > 64 && !L.find(state, id).done) { letGo(); startDrag(id, e); return; }
+    Holo.swipe(id, x); press.speed = (press.speed || 0) * .5 + (e.clientX - press.last) / Math.max(4, e.timeStamp - press.t) * .5; press.last = e.clientX; press.t = e.timeStamp;
+    const hot = x < -110; if (hot === press.hot) return;
+    press.hot = hot; if (hot) buzz(25); say(hot ? 'Let go to burn it.' : 'Swipe on to burn it.', 20000);
+  }
+  function endSwipe() {
+    const { id, hot, speed, last, x } = press, go = hot || (speed < -.7 && last - x < -45);
+    if (!go) { letGo(); return; }
+    document.body.classList.remove('swiping'); press = null; Holo.swipe(id, 0); burn(id); // it slides back into view while it burns
+  }
 
-  let landed = null;
+  // Four corners, one for each pile
+  $('corners').append(...L.PILES.map((pile) => { const s = make('section'); s.dataset.pile = pile; s.style.visibility = 'hidden'; s.append(make('b', '', NAMES[pile][0]), make('span', '', NAMES[pile][1]), make('i')); return s; }));
   function startDrag(id, e) {
+    const home = L.pileOf(L.find(state, id), now());
+    for (const c of $('corners').children) c.lastChild.textContent = c.dataset.pile === home ? 'It is here now' : `${L.open(state, now(), c.dataset.pile).length} open`;
     const ghost = make('div', '', L.find(state, id).text); ghost.id = 'ghost'; document.body.append(ghost);
-    Holo.hold(id, ghost, e.clientX, e.clientY); document.body.classList.add('dragging'); Holo.changed(); $('talk').textContent = 'Drop here to scrub';
-    drag = { id, ghost, over: null }; buzz(20); moveDrag(e);
+    Holo.hold(id, ghost, e.clientX, e.clientY); document.body.classList.add('dragging'); Holo.changed(); $('talk').textContent = 'Drop here to burn';
+    drag = { id, ghost, home, over: null, x: e.clientX, y: e.clientY, far: false }; Sound.whoosh(); buzz(20); moveDrag(e);
   }
   function moveDrag(e) {
     Holo.moveTo(e.clientX, e.clientY);
-    const box = $('dossier').getBoundingClientRect();
-    if (e.clientY < box.top + 40) Holo.push(-8); else if (e.clientY > box.bottom - 40 && e.clientY < box.bottom) Holo.push(8);
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.pile[data-pile], #talk') || null;
+    // Letting go right where you picked it up changes nothing
+    if (!drag.far && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 30) return;
+    drag.far = true;
+    // By where they will be, so a quick throw counts before the corners have swung in
+    const all = $('corners'), r = all.getBoundingClientRect(), over = e.clientY < r.bottom ? all.children[(e.clientY > r.top + r.height / 2 ? 2 : 0) + (e.clientX > r.left + r.width / 2 ? 1 : 0)] : document.elementFromPoint(e.clientX, e.clientY)?.closest('#talk') || null;
     if (over === drag.over) return;
+    if (over) buzz(10);
     drag.over?.classList.remove('over'); over?.classList.add('over'); drag.over = over;
   }
   function endDrag(drop) {
-    const { id, ghost, over } = drag, at = ghost.getBoundingClientRect();
-    drag = null; Holo.drop(); ghost.remove(); over?.classList.remove('over'); document.body.classList.remove('dragging'); $('talk').textContent = 'Hold to talk';
-    if (drop && over) {
+    const { id, ghost, home, over } = drag, fire = drop && over === $('talk');
+    drag = null; if (!fire) { Holo.drop(); ghost.remove(); } over?.classList.remove('over'); document.body.classList.remove('dragging'); $('talk').textContent = 'Hold to talk';
+    if (fire) { burn(id).then(() => ghost.remove()); return; }
+    let landed = null;
+    if (drop && over && over.dataset.pile !== home) {
       const before = structuredClone(state);
-      if (over === $('talk')) { Fx.shred(at.left, at.top, at.width, at.height, L.find(state, id).text); buzz([20, 20, 20, 20, 20]); L.scrub(state, now(), id); Sound.tear(); say('Scrubbed. It never existed.'); } else { L.move(state, now(), id, over.dataset.pile); Sound.thump(); buzz(20); landed = id; }
+      L.move(state, now(), id, over.dataset.pile); Sound.thump(); buzz(20); landed = id; say(`Moved to ${NAMES[over.dataset.pile][0].toLowerCase()}.`);
       save(); offerUndo(before);
     }
     drawAll();
-    if (landed) { $('dossier').querySelector(`[data-id="${landed}"]`)?.classList.add('land'); landed = null; }
+    if (landed) { $('dossier').querySelector(`[data-id="${landed}"]`)?.classList.add('land'); Holo.reveal(landed); }
   }
   document.addEventListener('pointermove', (e) => {
     if (drag) moveDrag(e);
-    else if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) letGo();
+    else if (press?.swipe) moveSwipe(e);
+    else if (press) {
+      const x = Math.abs(e.clientX - press.x), y = Math.abs(e.clientY - press.y), id = press.id;
+      if (Math.hypot(x, y) < 9) return;
+      const task = L.find(state, id), left = e.clientX < press.x && x > y;
+      if (left && task && !task.secret) { clearTimeout(press.timer); Object.assign(press, { swipe: true, last: e.clientX, t: e.timeStamp }); document.body.classList.add('swiping'); moveSwipe(e); return; }
+      // Pulled to the right it comes along. Up and down scrolls, except with a mouse, which has a wheel.
+      letGo(); if ((e.pointerType === 'mouse' || x > y) && task && !task.done) startDrag(id, e);
+    }
   });
-  document.addEventListener('pointerup', () => { if (drag) endDrag(true); else if (talk && !talk.bubble) stopTalk(); else if (press) clearTimeout(press.timer); });
+  document.addEventListener('pointerup', () => { if (drag) endDrag(true); else if (press?.swipe) endSwipe(); else if (talk && !talk.bubble) stopTalk(); else if (press) clearTimeout(press.timer); });
   document.addEventListener('pointercancel', () => { letGo(); if (drag) endDrag(false); else if (talk && !talk.bubble) stopTalk(); });
 
   // ---- The radio ----
@@ -481,6 +520,6 @@
     if (!lab) { absorb(load()); paint(); }
   });
   // Behind the folded tab it runs on, so a new day starts there too
-  setInterval(() => { if (!talk && !drag && !press && (onPc || !document.hidden)) drawAll(); }, 15000);
+  setInterval(() => { if (!hands() && (onPc || !document.hidden)) drawAll(); }, 15000);
   if (phone) phone.ready();
 })();

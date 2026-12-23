@@ -30,6 +30,9 @@
     if (parts.length >= MOST) parts.shift();
     parts.push({ age: 0, vx: 0, vy: 0, turn: 0, spin: 0, ...p }); wake();
   }
+  /** A soft round spot, painted once. */
+  function spot(...stops) { const c = document.createElement('canvas'), q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); c.width = c.height = 64; stops.forEach((s, i) => r.addColorStop(i / (stops.length - 1), s)); q.fillStyle = r; q.fillRect(0, 0, 64, 64); return c; }
+  const FLAME = spot('rgb(255 236 170)', 'rgb(255 140 40 / .75)', 'rgb(230 40 40 / .28)', 'rgb(160 10 60 / 0)'), SMOKE = spot('rgb(40 30 58)', 'rgb(30 22 46 / .5)', 'rgb(20 14 32 / 0)');
   const FOIL = Array.from({ length: 24 }, (_, i) => `hsl(${238 + (i % 8) * 6} ${70 + i % 3 * 10}% ${26 + (i % 5) * 11}%)`);
   Stage.add((t, dt) => {
     if (!parts.length) return false;
@@ -45,13 +48,15 @@
       } else if (p.kind === 'ring') {
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.max(0, 1 - k) ** 2; g.strokeStyle = p.color; g.lineWidth = 1 + 16 * Math.max(0, 1 - k);
         g.beginPath(); g.arc(p.x, p.y, p.size * (1 - (1 - Math.min(1, k)) ** 3), 0, TAU); g.stroke();
+      } else if (p.kind === 'puff') {
+        const r = p.size * (1 + p.grows * k);
+        g.globalCompositeOperation = p.lit ? 'lighter' : 'source-over'; g.globalAlpha = Math.max(0, 1 - k) * p.dim; g.drawImage(p.img, p.x - r / 2, p.y - r * (p.lit ? .9 : .5), r, r * (p.lit ? 1.4 : 1));
       } else {
         // Foil and paper turn over as they fall, and catch the light when they face it
         const flip = Math.cos(p.turn * 1.7 + p.lean);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = Math.min(1, (1 - k) * 3) * (k < 1 ? 1 : 0);
-        g.save(); g.translate(p.x, p.y); g.rotate(p.turn * .6); g.scale(1, p.kind === 'strip' ? .55 + .45 * Math.abs(flip) : Math.max(.08, Math.abs(flip)));
-        if (p.kind === 'strip') g.drawImage(p.img, p.sx, 0, p.sw, p.img.height, -p.w / 2, -p.h / 2, p.w, p.h);
-        else { g.fillStyle = p.foil && Math.abs(flip) > .93 ? '#fff' : p.color; g.fillRect(-p.size / 2, -p.size * .3, p.size, p.size * .6); }
+        g.save(); g.translate(p.x, p.y); g.rotate(p.turn * .6); g.scale(1, Math.max(.08, Math.abs(flip)));
+        g.fillStyle = p.foil && Math.abs(flip) > .93 ? '#fff' : p.color; g.fillRect(-p.size / 2, -p.size * .3, p.size, p.size * .6);
         g.restore();
       }
     }
@@ -73,13 +78,14 @@
       for (let i = 0; i < few(n); i++) { const a = rnd(0, TAU), v = rnd(60, 480) * power; add({ kind: 'chip', x: x + rnd(-6, 6), y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 140, fall: 1300, life: rnd(.4, .9), size: rnd(3, 9), spin: rnd(-14, 14), lean: rnd(0, TAU), color }); }
     },
     ring(x, y, size, color = '#b98cff') { if (few(1)) add({ kind: 'ring', x, y, fall: 0, life: .7, size, color }); },
-    /** A line of the dossier goes through the shredder. */
-    shred(x, y, w, h, text) {
-      if (!few(1)) return;
-      const img = document.createElement('canvas'), c = img.getContext('2d'), n = Math.max(8, Math.round(w / 15));
-      img.width = w * 1.5; img.height = h * 1.5; c.scale(1.5, 1.5);
-      c.fillStyle = '#2a1650'; c.fillRect(0, 0, w, h); c.fillStyle = '#efe6ff'; c.font = '700 17px Bahnschrift, "Roboto Condensed", sans-serif'; c.textBaseline = 'middle'; c.fillText(text, 12, h / 2, w - 24);
-      for (let i = 0; i < n; i++) add({ kind: 'strip', img, sx: i * img.width / n, sw: img.width / n, w: w / n - 1, h, x: x + (i + .5) * w / n, y: y + h / 2, vx: rnd(-90, 90), vy: rnd(-260, 30), fall: 1100, drag: 1.1, age: -i * .012, life: 1.5, spin: rnd(-4, 4), lean: 0 });
+    /** Fire runs over a box from right to left: flames at its front, embers that rise, a little smoke. */
+    burn(x, y, w, h, ms = 900) {
+      for (let i = 0; i < few(78); i++) {
+        const k = i / 78, at = { x: x + w * (1 - k) + rnd(-8, 8), y: y + rnd(0, h), age: -k * ms / 1000 };
+        if (i % 13 === 0) add({ kind: 'puff', img: SMOKE, ...at, vx: rnd(-14, 14), vy: rnd(-70, -40), fall: -30, life: rnd(1, 1.6), size: rnd(34, 58), grows: 1.2, dim: .30 });
+        add({ kind: 'puff', img: FLAME, lit: true, ...at, y: y + h * rnd(.35, 1), vx: rnd(-18, 18), vy: rnd(-90, -30), fall: -160, life: rnd(.28, .55), size: rnd(18, 38), grows: -.7, dim: .8 });
+        if (i % 3) add({ kind: 'spark', ...at, vx: rnd(-80, 80), vy: rnd(-230, -60), fall: rnd(-160, 40), drag: 1.1, life: rnd(.5, 1.3), size: rnd(1, 2.4), color: ['#fff0c0', '#ffb347', '#ff6a1f', '#ff3d6e'][i % 4] });
+      }
     },
     /** The ground jumps. */
     shake(power = 1) {

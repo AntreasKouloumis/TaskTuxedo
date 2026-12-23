@@ -45,6 +45,7 @@
   let hurry = 1, tweens = [];
   /** Moves values of an object over time. */
   function go(o, to, ms, ease = 'out') { return new Promise((done) => { tweens.push({ o, to, from: Object.fromEntries(Object.keys(to).map((k) => [k, o[k]])), ms, k: 0, ease: EASE[ease], done }); Stage.wake(); }); }
+  const BURN = 900;
   const wait = (ms) => go({ a: 0 }, { a: 1 }, ms, 'line');
   $('dim').addEventListener('pointerdown', () => { hurry = 4; });
 
@@ -52,6 +53,7 @@
   const LENS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / EYE, 0, 0, 0, 1];
   /** Puts an element, whose middle lies at x, y from the middle of the screen, onto the face of an object. */
   function stick(el, x, y, M, z = 0, show = 1) {
+    show *= veil;
     const F = mul(M, move(0, 0, z)), away = F[8] * -F[12] + F[9] * -F[13] + F[10] * (EYE - F[14]) <= 0;
     const see = away || show < .02 ? 'hidden' : '';
     if (el.style.visibility !== see) el.style.visibility = see;
@@ -70,13 +72,17 @@
   // ---- Materials: colour and thickness, then roughness, shine, film and glass edge ----
   const INK = [.030, .022, .060, 1], NONE = [0, 0, 0];
   const GLASS = { base: [.105, .075, .22, .40], mat: [.05, 1.2, .55, 1] }, FOIL = { base: [.050, .032, .115, .62], mat: [.07, 1.3, .95, 0] }, METAL = { base: [.13, .12, .18, 1], mat: [.30, 1.9, .25, 0] };
-  const VIOLET = [.52, .22, 1], RED = [1, .07, .12], tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  const VIOLET = [.52, .22, 1], RED = [1, .07, .12], EMBER = [1, .30, .05], blend = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  /** Fire eats the words from the right, together with the glass under them. */
+  function scorch(el, k) { if ((el.burnt || 0) === k) return; el.burnt = k; const a = clamp((k * 1.1 - .11) / .84, 0, 1) * 100; el.style.maskImage = k ? `linear-gradient(to left, transparent ${a.toFixed(1)}%, #000 ${(a + 5).toFixed(1)}%)` : ''; }
   let bodies, glass, under, lights, cam, gloom = { v: 0 }, W2 = 0, H2 = 0;
-  const put = (key, shape, M, how) => { (how.see ? glass : bodies).push({ mesh: G.mesh(key, shape), M, z: M[14], half: [1, 1], spot: how.kind === 9 ? [how.r || 10, 0, 0, 1] : undefined, ...how }); };
+  // How visible the things are that are being drawn. The page fades while you carry an objective.
+  let veil = 1; const OPEN = [-1e6, 1e6, 1, 1];
+  const put = (key, shape, M, how) => { if (veil < .02) return; (how.see ? glass : bodies).push({ mesh: G.mesh(key, shape), M, z: M[14], half: [1, 1], spot: how.kind === 9 ? [how.r || 10, 0, 0, 1] : undefined, ...how, clip: veil < 1 ? [...(how.clip || OPEN).slice(0, 3), veil] : how.clip }); };
   const slab = (w, h, d, c, b = Math.min(3, d / 2)) => [`s${Math.round(w)}/${Math.round(h)}/${d}/${c}/${b}`, () => solid(round(rect(w, h), c, 7), d, b, 3)];
   const block = (w, h, d, c, b) => [`b${Math.round(w)}/${Math.round(h)}/${d}/${c}`, () => solid(round(cut(w, h, c), c * .7, 4), d, b, 3)];
-  const glowAt = (M, w, h, color, k, kind = 0, clip) => { if (k > .005) lights.push({ M, w, h, color: [...color, k], kind, clip }); };
-  const shadow = (M, w, h, k, clip) => { if (k > .01) under.push({ M, w: w / 2 + 26, h: h / 2 + 26, color: [0, 0, 0, k], kind: 2, clip }); };
+  const glowAt = (M, w, h, color, k, kind = 0, clip) => { if ((k *= veil) > .005) lights.push({ M, w, h, color: [...color, k], kind, clip }); };
+  const shadow = (M, w, h, k, clip) => { if ((k *= veil) > .01) under.push({ M, w: w / 2 + 26, h: h / 2 + 26, color: [0, 0, 0, k], kind: 2, clip }); };
 
   // ---- The numbers: glowing tubes ----
   const LIT = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
@@ -104,17 +110,17 @@
     fit($('line'), 38, 9);
     // A mission of your own that is too long even in small letters gets a taller card
     box.style.removeProperty('--h'); { const p = cardEl?.querySelector('.order'); if (p && !cardEl.classList.contains('secretive')) { fit(p, p.clientHeight, card.done ? 11 : 13); const more = p.scrollHeight - p.clientHeight; if (more > 1 && !card.done) box.style.setProperty('--h', `${box.offsetHeight + more}px`); } }
-    at.head = place(app.firstElementChild); for (const id of ['open', 'clock', 'gear', 'secret', 'desk', 'radio', 'lcd', 'log', 'talk']) at[id] = place($(id));
+    at.head = place(app.firstElementChild); at.corners = [...$('corners').children].map(place); for (const id of ['open', 'clock', 'gear', 'secret', 'desk', 'radio', 'lcd', 'log', 'talk']) at[id] = place($(id));
     const top = place(list), local = (el) => { const p = place(el); return { x: p.x, y: p.y - (top.y - top.h / 2), w: p.w, h: p.h }; };
     const kept = new Map();
     for (const el of list.querySelectorAll('.row')) {
-      const id = el.dataset.id, now = local(el), it = rows.get(id) || { z: 0, tx: 0, ty: 0, fall: 0, rx: 0, hot: 0, oy: 0, fade: 1 };
+      const id = el.dataset.id, now = local(el), it = rows.get(id) || { z: 0, tx: 0, ty: 0, rx: 0, hot: 0, oy: 0, fade: 1, sx: 0, pull: 0, burn: 0 };
       if (it.y != null && !calm.matches) it.oy += it.y - now.y;
       if (el.classList.contains('new') && !it.fresh) { it.fresh = true; it.hold = (parseFloat(el.style.getPropertyValue('--i')) || 0) * .13; if (!calm.matches) { it.z = 230; it.rx = -80; it.oy = 170; it.hot = 1; it.fade = 0; } }
       if (el.classList.contains('land')) { it.z = 170; it.rx = -30; it.hot = 1; el.classList.remove('land'); }
       kept.set(id, Object.assign(it, now, { el, id, done: el.classList.contains('done'), late: el.classList.contains('late') }));
     }
-    rows = kept; piles = [...list.querySelectorAll('.pile')].map((el, i) => ({ el, head: el.firstChild, name: el.dataset.pile, ...local(el), hot: piles[i]?.hot || 0, h2: local(el.firstChild) }));
+    rows = kept; piles = [...list.querySelectorAll('.pile')].map((el) => ({ el, head: el.firstChild, name: el.dataset.pile, ...local(el), h2: local(el.firstChild) }));
     scroll = clamp(scroll, 0, Math.max(0, list.scrollHeight - list.clientHeight));
     for (const key of box.querySelectorAll('.acts button')) key.spot = { x: 0, y: 0, w: key.offsetWidth, h: key.offsetHeight };
   }
@@ -132,7 +138,7 @@
   list.addEventListener('pointerdown', (e) => { slide = 0; if (!e.button && !e.target.closest('.grip')) pan = { y: e.clientY, from: e.clientY, t: e.timeStamp, on: false }; });
   addEventListener('pointermove', (e) => {
     if (!pan) return;
-    if (document.body.matches('.talking, .dragging')) { pan = null; return; }
+    if (document.body.matches('.talking, .dragging, .swiping')) { pan = null; return; }
     if (!pan.on && Math.abs(e.clientY - pan.from) > 10) { pan.on = true; pan.y = e.clientY; }
     if (!pan.on) return;
     const d = pan.y - e.clientY; scroll += d * (scroll < 0 || scroll > most() ? .4 : 1); slide = slide * .5 + d / Math.max(.008, (e.timeStamp - pan.t) / 1000) * .5; pan.y = e.clientY; pan.t = e.timeStamp; stir();
@@ -241,9 +247,7 @@
     for (const p of piles) {
       const y = top + p.h2.y - real, r = drum(y - stretch), M = all(cam, move(p.h2.x - W2, y - stretch, r.z + 4), rotX(r.rx));
       stick(p.head, p.h2.x - W2, y, M, 0, r.in ? text : 0);
-      spring(p, 'hot', p.el.classList.contains('over') ? 1 : hold ? .22 : 0, dt);
-      if (r.in) { const c = p.name === 'hour' ? [1, .16, .62] : VIOLET; put(`rod${Math.round(p.w)}`, () => solid(round(rect(p.w - 26, 2.6), 1.2, 3), 2.6, 1.2, 2), all(M, move(0, p.h2.h / 2 + 1, 0)), { base: INK, mat: [.2, .5, .2, 0], glow: tint(c, p.name ? .55 + p.hot : .16), kind: 8, heat: .7, clip, dim }); }
-      if (p.hot > .02 && p.name) { const py = top + p.y - real; put(...slab(p.w - 2, p.h - 4, 2, 18, .8), all(cam, move(p.x - W2, py - stretch, -26)), { base: [.12, .06, .26, .35 * p.hot], mat: [.1, .5, .6, 1], half: [p.w / 2, p.h / 2], kind: 9, glow: tint(VIOLET, p.hot * 1.2), clip, see: true, dim }); }
+      if (r.in) { const c = p.name === 'hour' ? [1, .16, .62] : VIOLET; put(`rod${Math.round(p.w)}`, () => solid(round(rect(p.w - 26, 2.6), 1.2, 3), 2.6, 1.2, 2), all(M, move(0, p.h2.h / 2 + 1, 0)), { base: INK, mat: [.2, .5, .2, 0], glow: tint(c, p.name ? .55 : .16), kind: 8, heat: .7, clip, dim }); }
     }
     for (const it of rows.values()) {
       if (it.hold > 0) { it.hold -= dt; moving = true; }
@@ -252,28 +256,44 @@
       const y = lay - stretch + it.oy, r = drum(y), on = !it.done && !hold && !gloom.v && near({ x: it.x, y: y + H2, w: it.w, h: it.h }), cut = it.el.classList.contains('cut'), down = cut || (on && it.el.matches(':active')), again = it.el.classList.contains('again');
       if (cut && !it.cut) { it.vrx = -900; it.hot = 1; } it.cut = cut;
       if (!(it.hold > 0)) spring(it, 'z', cut ? -60 : again ? 60 : down ? -10 : on ? 30 : 0, dt, 300, 17);
+      spring(it, 'sx', it.pull, dt, it.pull ? 1600 : 260, it.pull ? 78 : 20); const ember = it.burn ? 1 : clamp(-it.sx / 110, 0, 1) * .8;
       spring(it, 'tx', on ? on.x : 0, dt, 170, 15); spring(it, 'ty', on ? on.y : 0, dt, 170, 15);
       if (!r.in && Math.abs(it.oy) < 4) { if (it.el.style.visibility !== 'hidden') it.el.style.visibility = 'hidden'; continue; }
       const gone = it.id === hold?.id ? .25 : 1, thick = it.done ? 2 : 3.6;
-      const M = all(cam, move(it.x - W2, y, r.z + it.z + (it.done ? -10 : 0)), rotX(r.rx + it.rx + it.ty * -9 + (it.done ? 0 : 7)), rotY(it.tx * 7));
-      if (!it.done) shadow(all(cam, move(it.x - W2 + 10, y + 25 + it.z * .35, -60)), wide * .98, it.h - 14, .74 * dim * gone * it.fade, clip);
-      const glow = it.late ? tint(RED, .75) : tint(VIOLET, (on ? .55 : .13) + it.hot * 1.3 + (again ? .8 : 0));
-      put(...slab(wide, it.h - 5, thick, it.done ? 9 : 13, it.done ? .7 : 1.1), mul(M, move(0, 0, -thick / 2)), { r: it.done ? 9 : 13, base: it.done ? [.02, .016, .04, .45] : it.late ? [.24, .04, .09, .50] : GLASS.base, mat: it.done ? [.3, .5, .2, .25] : GLASS.mat, half: [wide / 2, (it.h - 5) / 2], kind: 9, glow: it.done ? NONE : glow, heat: it.hot * .35, clip: z(clip, it), see: true, dim: dim * gone * clamp(it.fade, 0, 1) });
+      const M = all(cam, move(it.x - W2 + it.sx, y, r.z + it.z + (it.done ? -10 : 0)), rotX(r.rx + it.rx + it.ty * -9 + (it.done ? 0 : 7)), rotY(it.tx * 7 + it.sx * .05));
+      if (!it.done && !it.burn) shadow(all(cam, move(it.x - W2 + it.sx + 10, y + 25 + it.z * .35, -60)), wide * .98, it.h - 14, .74 * dim * gone * it.fade, clip);
+      const plain = it.late ? tint(RED, .75) : it.done ? NONE : tint(VIOLET, (on ? .55 : .13) + it.hot * 1.3 + (again ? .8 : 0)), glow = ember ? blend(plain, EMBER, ember) : plain;
+      put(...slab(wide, it.h - 5, thick, it.done ? 9 : 13, it.done ? .7 : 1.1), mul(M, move(0, 0, -thick / 2)), { r: it.done ? 9 : 13, base: it.done ? [.02, .016, .04, .45] : it.late ? [.24, .04, .09, .50] : GLASS.base, mat: it.done ? [.3, .5, .2, .25] : GLASS.mat, half: [wide / 2, (it.h - 5) / 2], kind: 9, glow, heat: it.hot * .35 + ember * .10, rip: it.burn ? [it.burn, 0, 0, 9] : undefined, clip: z(clip, it), see: true, dim: dim * gone * clamp(it.fade, 0, 1) });
       // Three steel studs to pull it by
-      if (!it.done && gone === 1) for (const k of [-1, 0, 1]) put('stud', () => solid(disc(1.9, 14), 2.4, .8, 2), mul(M, move(-it.w / 2 + 16, k * 7, 1.2)), { ...METAL, glow: tint(it.late ? RED : VIOLET, on ? .5 : .12), clip: z(clip, it), dim: dim * clamp(it.fade, 0, 1) });
-      if (!it.done && gone === 1) {
+      if (!it.done && gone === 1 && it.burn < .8) for (const k of [-1, 0, 1]) put('stud', () => solid(disc(1.9, 14), 2.4, .8, 2), mul(M, move(-it.w / 2 + 16, k * 7, 1.2)), { ...METAL, glow: tint(it.late ? RED : VIOLET, on ? .5 : .12), clip: z(clip, it), dim: dim * clamp(it.fade, 0, 1) });
+      if (!it.done && gone === 1 && !it.burn) {
         const key = it.el.lastChild, hit = key.matches(':active') ? 1 : 0, hov = on && it.tx > 1 - 92 / it.w ? 1 : 0, T = mul(M, move(it.w / 2 - 25, 0, 5 - hit * 4)), c = it.late ? RED : VIOLET, more = { clip: z(clip, it), dim: dim * clamp(it.fade, 0, 1) };
         put(...slab(29, 27, 2.6, 9, .9), T, { r: 9, base: [.16 + hov * .16, .10, .34 + hov * .3, .62], mat: [.05, 1.3, .4, 1], half: [14.5, 13.5], kind: 9, glow: tint(c, .45 + hov * .7), ...more });
         put('check', () => join(solid(round([[-7, .2], [-4.8, -2], [-.4, 2.4], [-2.6, 4.6]], .6, 2), 2.4, .8, 2), solid(round([[-2.6, 4.6], [-.9, 1.3], [5.6, -5.2], [7.6, -3.2]], .6, 2), 2.4, .8, 2)), mul(T, move(0, 0, 2.4)), { base: INK, mat: [.2, .5, .2, 0], glow: tint(it.late ? [1, .4, .45] : [.75, .55, 1], .9 + hov * .5), kind: 8, heat: .8, ...more });
       }
-      stick(it.el, it.x - W2, lay, M, 1, Math.min(text, clamp(it.fade, 0, 1)) * (gone === 1 ? 1 : .3));
+      scorch(it.el, it.burn); stick(it.el, it.x - W2, lay, M, 1, Math.min(text, clamp(it.fade, 0, 1)) * (gone === 1 ? 1 : .3));
     }
   }
   // While it flies in, a slab may leave the frame of the list
   const z = (clip, it) => (Math.abs(it.oy) > 6 || it.z > 60 ? undefined : clip);
 
-  // ---- What is held in the air ----
+  // ---- What is held in the air, and the four corners to drop it into ----
   let hold = null;
+  const split = { v: 0 };
+  function drawCorners(dt) {
+    spring(split, 'v', hold && !hold.burn ? 1 : 0, dt, 300, 26);
+    const v = clamp(split.v, 0, 1);
+    [...$('corners').children].forEach((el, i) => {
+      if (v < .02) { if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden'; return; }
+      const p = at.corners[i], s = el.push ||= { hot: 0 }, side = i % 2 ? 1 : -1, end = i > 1 ? 1 : -1, c = el.dataset.pile === 'hour' ? [1, .16, .62] : VIOLET;
+      spring(s, 'hot', hold && el.classList.contains('over') ? 1 : 0, dt, 300, 18);
+      // They swing in from the corners of the screen. The one under your finger comes closer.
+      const z = 40 + s.hot * 30, k = (EYE - z) / EYE, off = (1 - v) * 90, M = all(cam, move((p.x - W2 + side * off) * k, (p.y - H2 + end * off) * k, z), rotX(end * (1 - v) * 40), rotY(side * (1 - v) * -40), grow(k * (1 + s.hot * .04)));
+      shadow(all(cam, move(p.x - W2 + 10, p.y - H2 + 26, -50)), p.w * .96, p.h * .96, .6 * v);
+      put(...slab(p.w, p.h, 3.6, 24, 1.2), M, { r: 24, base: [.10 + s.hot * .20, .07 + s.hot * .04, .22 + s.hot * .44, .50 + s.hot * .25], mat: GLASS.mat, half: [p.w / 2, p.h / 2], kind: 9, glow: tint(c, .34 + s.hot * .9), heat: s.hot * .12, clip: [-1e6, 1e6, 1, v], see: true });
+      stick(el, p.x - W2, p.y - H2, M, 3, v);
+    });
+  }
   function drawHeld(dt) {
     if (!hold) return;
     const far = 130, w = hold.el.offsetWidth, h = hold.el.offsetHeight, k = (EYE - far) / EYE;
@@ -281,16 +301,16 @@
     if (hold.px == null) { hold.px = x; hold.py = y; hold.pz = 20; hold.rz = 0; }
     const lag = x - hold.px, drop = y - hold.py; spring(hold, 'px', x, dt, 420, 30); spring(hold, 'py', y, dt, 420, 30); spring(hold, 'pz', far, dt, 200, 16); spring(hold, 'rz', clamp(lag * .28, -16, 16), dt, 200, 14);
     const M = all(move(hold.px, hold.py, hold.pz), rotX(clamp(-drop * .5, -30, 30) + 6), rotY(clamp(lag * .6, -34, 34)), rotZ(hold.rz));
-    shadow(all(cam, move(hold.px + 20, hold.py + 74, -40)), w, h, .6);
-    put(...slab(w, h, 4, 16, 1.2), mul(M, move(0, 0, -3)), { r: 16, base: [.15, .09, .33, .85], mat: GLASS.mat, half: [w / 2, h / 2], kind: 9, glow: tint(VIOLET, .95) });
-    stick(hold.el, w / 2 - W2, h / 2 - H2, M, 0);
+    if (!hold.burn) shadow(all(cam, move(hold.px + 20, hold.py + 74, -40)), w, h, .6);
+    put(...slab(w, h, 4, 16, 1.2), mul(M, move(0, 0, -3)), { r: 16, base: [.15, .09, .33, .85], mat: GLASS.mat, half: [w / 2, h / 2], kind: 9, glow: hold.burn ? tint(EMBER, .9) : tint(VIOLET, .95), rip: hold.burn ? [hold.burn, 0, 0, 9] : undefined, see: true });
+    scorch(hold.el, hold.burn || 0); stick(hold.el, w / 2 - W2, h / 2 - H2, M, 0);
   }
 
   // ---- The walkie-talkie ----
   const air = { v: 0, dial: 0, ptt: 0, log: 0, scrub: 0, drop: 0 };
   function drawRadio(t, dt, dim) {
     const r = at.radio, l = at.lcd, k = at.talk, live = document.body.classList.contains('talking'), text = clamp(1 - gloom.v * 1.3, 0, 1);
-    spring(air, 'v', live ? 1 : 0, dt, 160, 20); spring(air, 'dial', live ? 140 : 0, dt, 60, 9); spring(air, 'scrub', hold ? 1 : 0, dt, 200, 22); spring(air, 'drop', $('talk').classList.contains('over') ? 1 : 0, dt, 260, 18);
+    spring(air, 'v', live ? 1 : 0, dt, 160, 20); spring(air, 'dial', live ? 140 : 0, dt, 60, 9); spring(air, 'scrub', hold && !hold.burn ? 1 : 0, dt, 200, 22); spring(air, 'drop', $('talk').classList.contains('over') ? 1 : 0, dt, 260, 18);
     const near1 = !hold && !gloom.v && near(k); spring(air, 'ptt', live ? -13 : near1 ? 4 : 0, dt, 900, 36);
     const buzzing = live && !calm.matches ? Math.sin(t / 23) * .6 : 0, M = all(cam, move(r.x - W2 + buzzing, r.y - H2, 6 + air.v * 14), rotX(-5 + look.y * 2)), a = r.w / 2, b = r.h / 2, to = (p) => [p.x - r.x, p.y - r.y];
     const [lx, ly] = to(l), g = at.log, x1 = l.x + l.w / 2 - r.x + 12, x2 = g.x - g.w / 2 - r.x - 9, sx = (x1 + x2) / 2, wide = (x2 - x1) / 2;
@@ -333,14 +353,8 @@
     digit(0, o.x - W2 - step / 2, y, h, M, tone, dim); digit(1, o.x - W2 + step / 2, y, h, M, tone, dim);
     for (let i = 0; i < 6; i++) digit(2 + i, c.x - W2 + (i - 2.5) * step + (Math.floor(i / 2) - 1) * gap, y, h, M, i < 4 ? [.26, .24, 1] : [.46, .20, 1], dim);
     for (const n of [-1, 1]) for (const s of [-1, 1]) put('dot', () => solid(disc(2.6, 14), 6, 2, 3), all(M, move(c.x - W2 + n * (step + gap / 2), y + s * h * .19, 7)), { base: INK, mat: [.2, .5, .2, 0], glow: [.35, .35, 1.1], kind: 8, heat: 1, dim });
-    for (const [el, p] of [[$('open'), o], [$('clock'), c]]) stick(el, p.x - W2, p.y - H2, mul(M, move(p.x - W2, p.y - H2)), 0, text);
-    if (!g.w) return;
-    const over = !gloom.v && near(g); spring(cogs, 'turn', over ? 90 : 0, dt, 60, 9); spring(cogs, 'z', $('gear').matches(':active') ? -8 : over ? 16 : 0, dt, 400, 18);
-    const C = all(M, move(g.x - W2, g.y - H2, 10 + cogs.z), rotX(-14), rotY(-16 + look.x * 14), rotZ(cogs.turn));
-    put('cog', () => solid(cog(17, 9), 11, 3, 3), C, { ...METAL, glow: tint(VIOLET, over ? .22 : .03), dim }); put('hub', () => solid(disc(7, 20), 8, 2.4, 3), mul(C, move(0, 0, 4)), { base: INK, mat: [.2, .8, .2, 0], glow: tint(VIOLET, over ? 1.1 : .6), kind: 8, heat: .8, dim });
-    shadow(all(M, move(g.x - W2, g.y - H2 + 10, -24)), 20, 20, .5 * dim); stick($('gear'), g.x - W2, g.y - H2, C, 9, text);
+    for (const [el, p] of [[$('open'), o], [$('clock'), c], [$('gear'), g]]) if (p.w) stick(el, p.x - W2, p.y - H2, mul(M, move(p.x - W2, p.y - H2)), 0, text);
   }
-  const cogs = { turn: 0, z: 0 };
 
   // ---- The stamp ----
   const seal = { z: 900, rz: 0, fade: 0, on: 0 };
@@ -376,7 +390,8 @@
     cam = all(move(kick(), kick(), j * 10), rotX(look.y * 2.2), rotY(look.x * 4), rotZ((Math.random() - .5) * j * 1.6));
     bodies = []; glass = []; under = []; lights = [];
     const dim = 1 - gloom.v * .86;
-    drawHead(dt, dim); drawList(dt, dim); drawRadio(t, dt, dim); drawSecret(t, dt); drawHeld(dt); drawStamp();
+    veil = clamp(1 - split.v * 1.5, 0, 1); drawHead(dt, dim); drawList(dt, dim); drawSecret(t, dt); veil = 1;
+    drawRadio(t, dt, dim); drawCorners(dt); drawHeld(dt); drawStamp();
     // The background stirs faster while you talk or an envelope opens, and turns red when something is late
     Object.assign(sky, { speed: 1 + air.v * 2.2 + gloom.v * 5, dim: 1 - gloom.v * .55, red: digits.late ? 1 : 0, x: look.x * .05, y: look.y * .05 });
     G.draw({ time: t / 1000 % 1000, bodies, glass, under, lights });
@@ -403,7 +418,7 @@
   const page = (parts) => { const c = make('div', 'card3', ...parts); changed(); return c; };
 
   root.Holo = {
-    tap() {}, busy: () => busy, decode, changed,
+    tap() {}, busy: () => busy, changed,
     /** How many objectives are open, whether one is late, and what is left of the day. */
     numbers(n, late, ms) {
       digits.late = late;
@@ -429,10 +444,18 @@
     top() { scroll = 0; pull = slide = 0; stir(); },
     /** Brings a row into view. */
     reveal(id) { measure(); const it = rows.get(id); if (!it) return; const top = it.y - it.h / 2 - 44, end = it.y + it.h / 2 + 34 - list.clientHeight; if (scroll > top) pull = top - scroll; else if (scroll < end) pull = end - scroll; stir(); },
-    push(d) { scroll = clamp(scroll + d, 0, most()); Stage.wake(); },
     hold(id, el, x, y) { hold = { id, el, x, y }; stir(); },
     moveTo(x, y) { if (hold) { hold.x = x; hold.y = y; } },
     drop() { hold = null; Stage.wake(); },
+    /** Pulls a row to the left by [d], 0 lets it spring back. */
+    swipe(id, d) { const it = rows.get(id); if (it) { it.pull = d; stir(); } },
+    /** Burns a row, or what is held. */
+    async burn(id) {
+      const it = hold?.id === id ? hold : rows.get(id); if (!it || !G || calm.matches) { if (it === hold) hold = null; return; }
+      if (it === hold) { const w = it.el.offsetWidth, h = it.el.offsetHeight, k = (EYE - (it.pz || 0)) / EYE, x = it.px == null ? it.x : W2 + it.px / k, y = it.py == null ? it.y : H2 + it.py / k; Fx.burn(x - w / 2, y - h / 2, w, h, BURN); }
+      else Fx.burn(it.x - it.w / 2, at.desk.y - at.desk.h / 2 + it.y - list.scrollTop - it.h / 2, it.w, it.h, BURN);
+      hurry = 1; it.burn = .001; stir(); await go(it, { burn: 1 }, BURN, 'line'); if (it === hold) hold = null; Stage.wake();
+    },
     /** The sealed envelope. [left] says how long the orders last. */
     sealed(left) { Object.assign(env, SHUT, { there: true }); card.there = false; cardEl = null; envEl = make('div', 'env', make('p', 'print', make('b', '', 'Secret Objective'), left)); box.replaceChildren(envEl); changed(); },
     /** The card with the mission on it. */

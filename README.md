@@ -18,9 +18,9 @@ A to-do list you talk to. Hold the bubble, say what has to be done and by when, 
 ## Do it
 
 - Objectives lie in four piles and move up by themselves as their time runs out. A late one turns red, and so does the number on top: compromised.
-- Tap the check on the right, or the objective itself, to black it out. Hold it to say it again. Drag its dots to another pile, or onto the talk key to scrub it. **Undo** shows for six seconds.
-- **Log** on the walkie-talkie lists what you finished, with the day and the time, for a year.
-- Every day brings one sealed **Secret Objective** that pushes you out of your comfort zone. You may ask for new orders once. **Undo** on a finished one seals it again. It burns at midnight. Edit the pool in the settings, under **Secret**.
+- Tap the check on the right, or the objective itself, to black it out. Hold it to say it again. Pull it to the right, or drag its dots, and the screen splits into four corners: drop it into immediate, tonight, this week or long game, or onto the talk key to burn it. Swiping it to the left burns it too, also a finished one and one in the log. A burned objective is gone for good and never shows in the log. **Undo** shows for six seconds.
+- **Log** on the walkie-talkie lists what you finished on every day of the past year, with the time, on the PC and on the phone.
+- Every day brings one sealed **Secret Objective** that pushes you out of your comfort zone. You may ask for new orders once, and they come in a new sealed envelope. **Undo** on a finished one seals it again. It burns at midnight. Edit the pool in the settings, under **Secret**.
 
 ## Android app
 
@@ -59,7 +59,7 @@ Open `index.html`. There is no microphone there, so open **Test lab** in the set
 | `qr.js` | Draws the code that the phone scans |
 | `gl.js` | A small 3D renderer on WebGL: shapes, glass, foil, light and the slow paint behind them |
 | `holo.js` | The scene: envelope, numbers, glass panes and walkie-talkie, and how they move |
-| `fx.js` | The one frame loop, which stops when nothing moves, and the sparks, foil and shredded slabs |
+| `fx.js` | The one frame loop, which stops when nothing moves, and the sparks, foil and fire |
 | `audio.js` | All sound, generated with Web Audio |
 | `app.js` | The screen, the radio and the settings |
 | `windows/` | The Windows app: `Panel.cs` is the tab and the page, `Ear.cs` listens, `Pane.cs` shows the settings |

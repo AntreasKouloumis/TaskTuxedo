@@ -68,11 +68,14 @@ test('no Secret Objective returns before the pool is used up', () => {
   L.wake(s, at(1 + L.POOL.length));
   assert.notEqual(s.secret.text, seen.at(-1));
 });
-test('one swap a day', () => {
+test('one swap a day, sealed again', () => {
   const s = L.freshState();
   L.wake(s, at(23));
   const first = s.secret.text;
+  L.setSecret(s, at(23), { read: true });
   assert.ok(L.swap(s, at(23)));
+  // The new one comes in a sealed envelope
+  assert.equal(s.secret.read, false);
   assert.notEqual(s.secret.text, first);
   assert.ok(!L.swap(s, at(23)));
 });

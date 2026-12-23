@@ -82,8 +82,14 @@ vec3 room(vec3 d, float r) {
 void main() {
   vec3 N = normalize(vN), V = normalize(vec3(0., 0., eye) - vW); vec2 q = vL.xy, uv = q / half_; float front = smoothstep(.72, .96, vF.z), rough = mat.x;
   // A tear: only what lies on one side of a ragged line is left. rip holds the direction across it, how far off it is, and the side with how far it has run.
-  float torn = 0.;
-  if (rip.w != 0.) {
+  float torn = 0., fire = 0., soot = 0.;
+  if (rip.w > 8.) {
+    // On fire, from the right end to the left. rip.x is how far it has burned.
+    vec2 g = q * .11, c = floor(g), f = smoothstep(0., 1., fract(g)); float n = mix(mix(hash(c), hash(c + vec2(1., 0.)), f.x), mix(hash(c + vec2(0., 1.)), hash(c + 1.), f.x), f.y) * .7 + .3 * hash(floor(q * .55));
+    float d = (.5 - .5 * uv.x) * .84 + n * .16 + .04 - rip.x * 1.1;
+    if (d < 0.) discard;
+    fire = smoothstep(.075, .0, d); soot = smoothstep(.24, .03, d);
+  } else if (rip.w != 0.) {
     float along = dot(q, vec2(-rip.y, rip.x)), e = dot(q, rip.xy) + rip.z + 1.6 * sin(along * .55) + 1.1 * sin(along * 1.7 + 1.) + .8 * sin(along * 3.1);
     if (e * rip.w < 0.) discard;
     torn = smoothstep(2.8, .6, abs(e)) * front * step(half_.y * (3. - 2. * abs(rip.w)), along);
@@ -139,6 +145,7 @@ void main() {
   }
   light += vec3(.42, .34, .85) * (1. - front) * smoothstep(.0, .9, -N.y) * mat.y * .30 * smoothstep(0., .35, vF.z + .2);
   own += vec3(.85, .72, 1.) * torn;
+  body *= 1. - soot; light *= 1. - .9 * soot; own = own * (1. - soot) + mix(vec3(1.5, .34, .05), vec3(2.2, 1.5, .7), fire * fire) * fire + vec3(.55, .09, .02) * soot * (1. - fire);
   float a = clamp(base.a + dot(light, vec3(.34)) + dot(own, vec3(.3)), 0., 1.);
   vec3 col = body * (.22 + .95 * lamp) * base.a + light + own;
   col = col / (1. + max(max(col.r, col.g), col.b) * .22);

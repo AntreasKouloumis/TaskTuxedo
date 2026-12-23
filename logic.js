@@ -134,13 +134,13 @@
     s.tasks = [...s.tasks.filter((t) => t !== old), done ? { id, text: x.text, made: now, due: endOfDay(now), done: now, at, secret: true } : { id, gone: true, at }].sort(byId);
   }
 
-  /** New orders, once a day. */
+  /** New orders, once a day, in a new sealed envelope. */
   function swap(s, now, roll = Math.random) {
     const x = s.secret;
     if (!x || x.swapped || x.done || s.pool.length < 2) return false;
     let text = draw(s, roll);
     if (text === x.text) text = draw(s, roll);
-    setSecret(s, now, { text, swapped: true });
+    setSecret(s, now, { text, swapped: true, read: false });
     return true;
   }
 

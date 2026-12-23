@@ -50,6 +50,7 @@
     cut: play(() => { hiss(0, .5, .13, 1100, .7); tone(.12, 150, .8, .16, 48); hiss(.12, .7, .05, 500); }),
     stamp: play(() => { tone(.1, 120, 1, .4, 34); hiss(.1, 1, .12, 420, .6); [523, 784, 1047].forEach((f, i) => tone(.3 + i * .09, f, .13, .5, f, 'triangle')); }),
     tear: play(() => { for (let i = 0; i < 9; i++) hiss(i * .028, .55, .05, 1500 + i * 330, 1.2); }),
+    burn: play(() => { sweep(0, .7, 1, 1300, 260); tone(0, 95, .5, .5, 40); for (let i = 0; i < 26; i++) hiss(.04 + Math.random() * .95, .15 + Math.random() * .4, .02 + Math.random() * .03, 1800 + Math.random() * 4200, 5); }),
     whoosh: play(() => { sweep(0, .5, .42, 300, 2600); }),
     // A low hum that climbs until something gives
     charge: play((s) => { tone(0, 46, .5, s + .15, 190, 'sawtooth', true); tone(0, 180, .12, s + .1, 1500, 'triangle', true); sweep(0, .35, s + .1, 200, 4200, true); for (let i = 0; i < 14; i++) hiss(s * (i / 14) ** .6, .3, .03, 900 + i * 260, 4); }),

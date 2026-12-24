@@ -35,18 +35,38 @@
   const rect = (w, h) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
   const cut = (w, h, c, d = c) => [[-w / 2 + c, -h / 2], [w / 2 - c, -h / 2], [w / 2, -h / 2 + c], [w / 2, h / 2 - d], [w / 2 - d, h / 2], [-w / 2 + d, h / 2], [-w / 2, h / 2 - d], [-w / 2, -h / 2 + c]];
   const disc = (r, n = 28) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI; return [Math.cos(a) * r, Math.sin(a) * r, Math.cos(a), Math.sin(a)]; });
+  /** Adds triangles to a mesh and turns each one so that it faces the way its normals point. */
+  const sew = (v, idx) => (a, b, c) => {
+    const P = (i) => [v[i * 6], v[i * 6 + 1], v[i * 6 + 2]], A = P(a), B = P(b), C = P(c), e = B.map((x, i) => x - A[i]), f = C.map((x, i) => x - A[i]);
+    const g = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    const s = [a, b, c].reduce((t, i) => t + v[i * 6 + 3] * g[0] + v[i * 6 + 4] * g[1] + v[i * 6 + 5] * g[2], 0);
+    if (s >= 0) idx.push(a, b, c); else idx.push(a, c, b);
+  };
+  /** A round tube along points [x, y] at height z. An open one gets round ends. */
+  function tube(path, r, z = 0, closed = false, K = 12) {
+    const v = [], idx = [], face = sew(v, idx), n = path.length, rings = [];
+    path.forEach(([x, y], i) => {
+      const a = path[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      const end = closed ? 0 : i === 0 ? -1 : i === n - 1 ? 1 : 0, caps = end ? [1, .92, .7, .38, 0].map((c) => [c, end * Math.sqrt(1 - c * c)]) : [[1, 0]];
+      for (const [c, s] of end < 0 ? caps.reverse() : caps) rings.push({ x, y, t, c, s });
+    });
+    for (const { x, y, t, c, s } of rings) for (let k = 0; k < K; k++) { const w = k / K * 2 * Math.PI, m = [-t[1] * Math.cos(w) * c + t[0] * s, t[0] * Math.cos(w) * c + t[1] * s, Math.sin(w) * c]; v.push(x + m[0] * r, y + m[1] * r, z + m[2] * r, ...m); }
+    for (let i = 0; i < rings.length - (closed ? 0 : 1); i++) for (let k = 0; k < K; k++) { const j = (i + 1) % rings.length, a = i * K + k, b = i * K + (k + 1) % K, c = j * K + k, d = j * K + (k + 1) % K; face(a, b, c); face(b, d, c); }
+    return { v: new Float32Array(v), i: new Uint16Array(idx) };
+  }
+  /** A cut stone: flat faces from an outline up to a point above its middle. */
+  function gem(ring, z, high) {
+    const v = [], idx = [], face = sew(v, idx);
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], e = [a[0], a[1], -high], f = [b[0], b[1], -high], c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...c) * Math.sign(c[2]) || 1, m = c.map((x) => x / l), at = v.length / 6; for (const p of [[0, 0, z + high], [...a, z], [...b, z]]) v.push(...p, ...m); face(at, at + 1, at + 2); });
+    return { v: new Float32Array(v), i: new Uint16Array(idx) };
+  }
   /** An outline with thickness and a rounded edge all around. */
   function solid(ring, depth, bevel, K = 4) {
     const v = [], idx = [], m = ring.length, rows = [];
     for (let k = 0; k <= K; k++) { const a = k / K * Math.PI / 2; rows.push([bevel * (1 - Math.sin(a)), depth / 2 - bevel + bevel * Math.cos(a), Math.sin(a), Math.cos(a)]); }
     for (let k = K; k >= 0; k--) { const [i, z, s, c] = rows[k]; rows.push([i, -z, s, -c]); }
     for (const [inset, z, s, c] of rows) for (const p of ring) v.push(p[0] - p[2] * inset, p[1] - p[3] * inset, z, p[2] * s, p[3] * s, c);
-    const face = (a, b, c) => {
-      const P = (i) => [v[i * 6], v[i * 6 + 1], v[i * 6 + 2]], A = P(a), B = P(b), C = P(c), e = B.map((x, i) => x - A[i]), f = C.map((x, i) => x - A[i]);
-      const g = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
-      const s = [a, b, c].reduce((t, i) => t + v[i * 6 + 3] * g[0] + v[i * 6 + 4] * g[1] + v[i * 6 + 5] * g[2], 0);
-      if (s >= 0) idx.push(a, b, c); else idx.push(a, c, b);
-    };
+    const face = sew(v, idx);
     for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < m; i++) { const a = r * m + i, b = r * m + (i + 1) % m; face(a, b, a + m); face(b, b + m, a + m); }
     for (const [r, z, nz] of [[0, depth / 2, 1], [rows.length - 1, -depth / 2, -1]]) { const c = v.length / 6; v.push(0, 0, 0, 0, 0, nz); let x = 0, y = 0; for (const p of ring) { x += p[0]; y += p[1]; } v[c * 6] = x / m; v[c * 6 + 1] = y / m; v[c * 6 + 2] = z; for (let i = 0; i < m; i++) face(c, r * m + i, r * m + (i + 1) % m); }
     return { v: new Float32Array(v), i: new Uint16Array(idx) };
@@ -67,7 +87,7 @@ void main() { vec4 w = M * vec4(p, 1.); vW = w.xyz; vL = p; vF = n; vN = mat3(M[
   // The room: black with a long tilted window of cold light, a lamp overhead, and a violet and a pink strip at the sides.
   const FRAG = `precision highp float;
 varying vec3 vN, vW, vL, vF;
-uniform vec4 base, mat, clip, spot, rip; uniform vec3 glow; uniform vec2 half_; uniform float eye, kind, heat, dim, time, ratio; uniform sampler2D emblem;
+uniform vec4 base, mat, clip, spot, rip; uniform vec3 glow; uniform vec2 half_; uniform float eye, kind, heat, dim, time, ratio, gild; uniform sampler2D emblem;
 float soft(float x, float s) { return 1. - smoothstep(-s, s, x); }
 float hash(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
 vec3 room(vec3 d, float r) {
@@ -104,6 +124,8 @@ void main() {
   // Dark film: violet, blue and a breath of pink, only where the light runs over it
   float ph = dot(q, vec2(.0052, .0034)) + R.x * 1.9 + R.y * 1.4; float sw = .5 + .5 * sin(ph * 6.2832), run = R.x / max(R.z, .2) * .8 + R.y / max(R.z, .2) * .6;
   vec3 film = mix(vec3(.26, .10, .82), mix(vec3(.10, .30, .88), vec3(.62, .14, .74), smoothstep(.72, 1., sin(ph * 4.1 + 1.) * .5 + .5)), sw * .75);
+  // Gilded: the same foil in gold
+  film = mix(film, mix(vec3(.95, .50, .06), vec3(1., .80, .38), sw), gild); light *= mix(vec3(1.), vec3(1.25, .86, .42), gild); vec3 edge = mix(vec3(.61, .49, 1.), vec3(1., .74, .30), gild);
   float hot = exp(-pow((run - .10) * 3.1, 2.)) + .5 * exp(-pow((run + .36) * 4.5, 2.));
   light += film * mat.z * (.16 * hot + .9 * pow(1. - nv, 2.5)) * (.35 + .65 * F * 4.);
   if (kind == 1. || kind == 7.) {
@@ -113,13 +135,13 @@ void main() {
     light += film * e * mat.z * (.05 + .55 * hot); body *= 1. - .3 * e;
     vec2 g = floor(q * .42); float a = hash(g), b = hash(g + 17.);
     light += (film + .35) * front * mat.z * pow(max(0., cos(6.2832 * a + run * (7. + 9. * b))), 50.) * step(.88, b) * (1. - smoothstep(.1, .5, length(fract(q * .42) - .5))) * 1.2;
-    if (kind == 7.) { float k = texture2D(emblem, uv * vec2(1., -1.) * half_ / 74. * .5 + .5).a * step(length(uv * half_), 74.) * step(vF.z, 0.); own += vec3(.42, .22, 1.) * k; }
+    if (kind == 7.) { float k = texture2D(emblem, uv * vec2(1., -1.) * half_ / 74. * .5 + .5).a * step(length(uv * half_), 74.) * step(vF.z, 0.); own += mix(vec3(.42, .22, 1.), vec3(1., .62, .16), gild) * k; }
   }
   if (kind == 2.) {
-    // The shell of the radio, with the drilled speaker at the top right
-    vec2 c = q - spot.xy, k = fract(c / 11.) - .5; float hole = (1. - smoothstep(.26, .34, length(k))) * soft(max(abs(c.x) - spot.z, abs(c.y) - spot.w), 1.) * front;
+    // The shell of the radio. spot.x is the seam under its screen, the rest the drilled speaker below the talk key.
+    vec2 c = vec2(q.x, q.y - spot.y), k = fract(c / 11.) - .5; float hole = (1. - smoothstep(.26, .34, length(k))) * soft(max(abs(c.x) - spot.z, abs(c.y) - spot.w), 1.) * front;
     body *= 1. - .96 * hole; light *= 1. - .95 * hole; own += vec3(.25, .10, .60) * hole * heat * .35;
-    float line = spot.y + spot.w + 11.; float seam = smoothstep(1.6, .4, abs(q.y - line)) * front; body *= 1. - .7 * seam;
+    float line = spot.x; float seam = smoothstep(1.6, .4, abs(q.y - line)) * front; body *= 1. - .7 * seam;
     float screw = 0.; vec2 sc = vec2(abs(q.x) - half_.x + 17., q.y - line - 15.); float sd = length(sc); screw = smoothstep(6., 5., sd) * front; body = mix(body, vec3(.10, .10, .13), screw); body *= 1. - .8 * screw * smoothstep(1.2, .6, abs(sc.x + sc.y));
   }
   if (kind == 3.) {
@@ -129,6 +151,22 @@ void main() {
     own += vec3(.62, .36, 1.) * heat * (smoothstep(2.6, .4, abs(q.y - half_.y * .66 - y)) + .30 * smoothstep(13., 0., abs(q.y - half_.y * .66 - y))); own *= front;
   }
   if (kind == 4.) { float k = texture2D(emblem, uv * vec2(1., -1.) * .62 + .5).a * front; float ring = smoothstep(.035, .0, abs(length(uv) - .80)) * front; body *= 1. - .62 * max(k, ring); light *= 1. - .5 * k; }
+  if (kind == 10.) {
+    // Gold: from dark brown over gold to cream, with a sharp glint and a breath of violet at the edges. base.r makes a part brighter or darker.
+    vec3 E = vec3(0., 0., 1.); float side = abs(vF.z) < .5 && length(q) > half_.x ? .5 + .5 * sin(atan(q.y, q.x) * 60.) : 1., shade = 1.;
+    if (spot.x > 0.) {
+      // The face of the coin is a little domed. The sign and the rim throw a soft shadow on it. spot.y is how far the eye is open.
+      float flat_ = smoothstep(.9, 1., abs(vF.z)); N = normalize(N + vec3(uv, 0.) * .42 * flat_);
+      vec2 p = vec2(vF.z < 0. ? -q.x : q.x, q.y); p = mat2(.9744, -.2250, .2250, .9744) * p; vec2 c = p - vec2(1.6, 2.6);
+      float hill = 13.5 * spot.y * (1. - c.x * c.x / 729.), lid = abs(abs(c.y) - max(hill, 0.)) / sqrt(1. + pow(c.x * spot.y / 27., 2.)) + 40. * step(30., abs(c.x));
+      float bars = length(vec2(abs(c.x) - 7.5, max(abs(abs(c.y) - 21.) - 6., 0.))), rim = 43. - length(q - vec2(1.6, 2.6));
+      shade = 1. - flat_ * max(.62 * smoothstep(9., 3., min(lid, bars)), .55 * smoothstep(9., 2., rim)); shade *= 1. - .30 * flat_ * step(abs(c.y), hill) * step(abs(c.x), 27.);
+    }
+    float k = clamp(.30 + .56 * dot(N, vec3(-.42, -.74, .52)) + .10 * N.z + base.r, 0., 1.) * 3., nz = max(N.z, 0.);
+    vec3 gold = mix(mix(mix(vec3(.26, .09, .01), vec3(.80, .44, .06), min(k, 1.)), vec3(1., .78, .30), clamp(k - 1., 0., 1.)), vec3(1.15, 1.08, .92), clamp(k - 2., 0., 1.)) * mix(vec3(.42, .20, .10), vec3(1.), shade);
+    float glint = pow(max(dot(N, normalize(vec3(-.42, -.74, 1.52))), 0.), 46.);
+    body = vec3(0.); light = room(reflect(-E, N), .10) * (spot.x > 0. ? .10 : .30) + vec3(.46, .20, 1.) * pow(1. - nz, 3.) * .55; own = (gold * mix(.55, 1., side) + vec3(1., .95, .80) * glint * 1.3) * glow;
+  }
   if (kind == 8.) { own = mix(glow * (.55 + .6 * nv), vec3(1., .93, 1.) * max(glow.r, max(glow.g, glow.b)), pow(nv, 9.) * .62 * clamp(heat, 0., 1.)); }
   if (kind == 9.) {
     // A thin pane: clear, one crisp bright line along the cut edge, and sharp reflections that slide as you move
@@ -136,12 +174,19 @@ void main() {
     float line = smoothstep(2.1, 1.1, in_), top = .5 - .5 * lie;
     light += (mix(film, vec3(.80, .74, 1.), .55) * line * (.30 + .75 * top * top + .5 * hot) + film * .05 + vec3(.50, .42, .95) * .09 * smoothstep(.1, -1., lie)) * front * mat.w;
     float cutx = q.x + q.y * .85 + V.x * 330. + half_.x * .42; light += vec3(.62, .56, 1.) * front * mat.w * (.085 * smoothstep(0., 1.2, cutx) * smoothstep(58., 56.8, cutx) + .055 * smoothstep(66., 67.2, cutx) * smoothstep(82., 80.8, cutx));
+    if (spot.y > 0.) {
+      // A chart lies under the readout: fine lines, a cross where the big ones meet, and a scale along the lower edge. spot.z is how much of the scale is lit.
+      vec2 g = abs(fract(q / 12. + .5) - .5) * 12., b = abs(fract(q / 48. + .5) - .5) * 48.; float clear = smoothstep(3., 9., in_) * front;
+      float up = half_.y - q.y, tick = smoothstep(.9, .3, abs(fract(q.x / 6. + .5) - .5) * 6.) * step(up, b.x < 3. ? 10. : 6.5) * step(2.6, up) * step(abs(q.x), half_.x - 18.);
+      light += vec3(.42, .36, .78) * clear * (.055 * smoothstep(.9, .2, min(g.x, g.y)) + .34 * smoothstep(.9, .3, min(b.x, b.y)) * step(max(b.x, b.y), 3.5));
+      light += mix(vec3(.30, .26, .52), vec3(.78, .60, 1.), step(q.x + half_.x - 18., spot.z * (2. * half_.x - 36.))) * tick * front * .75;
+    }
     own = glow * (line * .85 + .16 * smoothstep(16., 0., in_) + heat * .8 + (1. - front) * .8);
   }
   // The cut edge of a fold
   if (kind == 1. || kind == 7.) {
-    light += vec3(.60, .48, 1.) * (1. - front) * spot.z * (.75 + .6 * smoothstep(.2, -.9, N.y));
-    if (spot.w > 1.5) { vec2 k = abs(q) - half_ + spot.w; float in_ = spot.w - length(max(k, 0.)) - min(max(k.x, k.y), 0.); light += vec3(.62, .50, 1.) * smoothstep(2.1, 1.1, in_) * front * spot.z * (.55 - .30 * q.y / half_.y); }
+    light += edge * (1. - front) * spot.z * (.75 + .6 * smoothstep(.2, -.9, N.y));
+    if (spot.w > 1.5) { vec2 k = abs(q) - half_ + spot.w; float in_ = spot.w - length(max(k, 0.)) - min(max(k.x, k.y), 0.); light += edge * smoothstep(2.1, 1.1, in_) * front * spot.z * (.55 - .30 * q.y / half_.y); }
   }
   light += vec3(.42, .34, .85) * (1. - front) * smoothstep(.0, .9, -N.y) * mat.y * .30 * smoothstep(0., .35, vF.z + .2);
   own += vec3(.85, .72, 1.) * torn;
@@ -164,9 +209,12 @@ void main() { float a = 0., r = length(u);
   gl_FragColor = kind == 2. ? vec4(color.rgb * a, a * color.a) : vec4(color.rgb * a * color.a, 0.); }`;
   const FLAT = 'attribute vec3 p; void main() { gl_Position = vec4(p.xy, 0., 1.); }';
   // The background: dark paint, slowly stirred around the middle
-  const PAINT = `precision highp float; uniform vec2 size, shift; uniform float time, dim, red;
+  const PAINT = `precision highp float; uniform vec2 size, shift; uniform vec4 wave; uniform float time, dim, red;
 void main() {
-  vec2 p = (gl_FragCoord.xy - .5 * size) / length(size) * 2. + shift; float r = length(p), a = 2.1 * exp(-r * 1.5) + r * .9 + time * .045, c = cos(a), s = sin(a);
+  vec2 p = (gl_FragCoord.xy - .5 * size) / length(size) * 2. + shift; float r = length(p);
+  // A hit sends a ring through the paint
+  vec2 off = p - wave.xy; float far = length(off), ring = exp(-pow((far - wave.z) * 5., 2.)) * wave.w; p += off / max(far, .001) * ring * .28;
+  float a = 2.1 * exp(-r * 1.5) + r * .9 + time * .045, c = cos(a), s = sin(a);
   p = mat2(c, s, -s, c) * p * 3.1;
   for (int i = 0; i < 4; i++) { float k = float(i); p += .62 * vec2(sin(p.y * (1.15 + .22 * k) + time * (.21 + .03 * k) + k * 1.7), cos(p.x * (1.05 + .25 * k) - time * (.17 + .04 * k) + k)); }
   float v = .5 + .5 * sin(p.x * .95 + p.y * .75), w = .5 + .5 * sin(p.y * 1.1 - p.x * .55 + 1.3);
@@ -174,34 +222,37 @@ void main() {
   vec3 col = mix(deep, mid, smoothstep(.22, .68, v)); col = mix(col, cold, smoothstep(.55, .95, w) * .75);
   // Where two paints meet, a thin bright rim
   col += high * (.55 * smoothstep(.11, 0., abs(v - .70)) * (.35 + .65 * w) + .20 * smoothstep(.80, 1., v));
-  col *= (1. - .42 * r * r * .6) * dim;
+  col += high * ring * .8; col *= (1. - .42 * r * r * .6) * dim;
   float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); gl_FragColor = vec4(col + (n - .5) / 170., 1.);
 }`;
 
-  root.G3 = { EYE, mul, move, grow, rotX, rotY, rotZ, all, round, rect, cut, disc, cog, solid, join };
+  root.G3 = { EYE, mul, move, grow, rotX, rotY, rotZ, all, round, rect, cut, disc, cog, solid, tube, gem, join };
 /** The background has a small canvas of its own and 25 frames a second, so the objects in front can rest while it moves. */
   G3.sky = function (canvas, calm) {
-    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' }), mood = { speed: 1, dim: 1, red: 0, x: 0, y: 0 }, now = { speed: 1, dim: 1, red: 0, x: 0, y: 0 };
+    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' }), mood = { speed: 1, dim: 1, red: 0, x: 0, y: 0, hit() {} }, now = { speed: 1, dim: 1, red: 0, x: 0, y: 0 };
     if (!gl) return mood;
+    const hits = { x: 0, y: 0, k: 0, age: 9 };
     let at, time = Math.random() * 400, last = 0, timer = 0;
     function setup() {
       const p = gl.createProgram();
       for (const [kind, text] of [[gl.VERTEX_SHADER, FLAT], [gl.FRAGMENT_SHADER, PAINT]]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
-      gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); gl.useProgram(p); at = Object.fromEntries(['size', 'shift', 'time', 'dim', 'red'].map((n) => [n, gl.getUniformLocation(p, n)]));
+      gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); gl.useProgram(p); at = Object.fromEntries(['size', 'shift', 'time', 'dim', 'red', 'wave'].map((n) => [n, gl.getUniformLocation(p, n)]));
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     }
     function paint(t) {
       timer = 0; const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
       const w = Math.round(innerWidth * .6), h = Math.round(innerHeight * .6); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       for (const k in now) now[k] += (mood[k] - now[k]) * (1 - Math.exp(-(k === 'dim' ? 7 : 2.5) * dt));
-      time += dt * now.speed;
-      if (!gl.isContextLost()) { gl.viewport(0, 0, w, h); gl.uniform2f(at.size, w, h); gl.uniform2f(at.shift, now.x, now.y); gl.uniform1f(at.time, time); gl.uniform1f(at.dim, now.dim); gl.uniform1f(at.red, now.red); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      time += dt * now.speed; const v = hits; v.age += dt; const strong = v.k * Math.exp(-v.age * 1.9), wide = Math.hypot(innerWidth, innerHeight) / 2;
+      if (!gl.isContextLost()) { gl.viewport(0, 0, w, h); gl.uniform2f(at.size, w, h); gl.uniform2f(at.shift, now.x, now.y); gl.uniform1f(at.time, time); gl.uniform1f(at.dim, now.dim); gl.uniform1f(at.red, now.red); gl.uniform4f(at.wave, (v.x - innerWidth / 2) / wide + now.x, (innerHeight / 2 - v.y) / wide + now.y, v.age * 1.5, strong > .01 ? strong : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       if (!calm.matches) next();
     }
     const next = () => { if (!timer && !document.hidden) timer = setTimeout(() => requestAnimationFrame(paint), 32); };
     setup(); requestAnimationFrame(paint);
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', setup);
     document.addEventListener('visibilitychange', next); addEventListener('resize', next);
+    /** Something hit the glass at a point of the screen. */
+    mood.hit = (x, y, k) => { if (!calm.matches) Object.assign(hits, { x, y, k, age: 0 }); };
     return mood;
   };
     G3.open = function (canvas, hat) {
@@ -215,7 +266,7 @@ void main() {
       return { p, ...Object.fromEntries(names.split(' ').map((n) => [n, gl.getUniformLocation(p, n)])) };
     }
     function setup() {
-      solidP = program(VERT, FRAG, 'M view eye base mat clip glow half_ kind heat dim time ratio emblem spot rip'); glowP = program(VERT2, FRAG2, 'M view eye color clip kind time ratio half_');
+      solidP = program(VERT, FRAG, 'M view eye base mat clip glow half_ kind heat dim time ratio emblem spot rip gild'); glowP = program(VERT2, FRAG2, 'M view eye color clip kind time ratio half_');
       quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), gl.STATIC_DRAW);
       meshes = new Map(); gl.enableVertexAttribArray(0); gl.frontFace(gl.CW); gl.depthFunc(gl.LEQUAL); W = 0;
       tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hat); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -261,7 +312,7 @@ ease(less = true) { const now = Math.min(most, devicePixelRatio || 1); if (!less
         for (const b of [...bodies, ...glass]) {
           gl.bindBuffer(gl.ARRAY_BUFFER, b.mesh.v); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.mesh.i);
           gl.uniformMatrix4fv(solidP.M, false, b.M); gl.uniform4fv(solidP.base, b.base); gl.uniform4fv(solidP.mat, b.mat); gl.uniform4fv(solidP.clip, b.clip || FULL); gl.uniform3fv(solidP.glow, b.glow || [0, 0, 0]);
-          gl.uniform2f(solidP.half_, b.half[0], b.half[1]); gl.uniform1f(solidP.kind, b.kind || 0); gl.uniform4fv(solidP.spot, b.spot || [0, 0, 0, 1]); gl.uniform4fv(solidP.rip, b.rip || NO_RIP); gl.uniform1f(solidP.heat, b.heat || 0); gl.uniform1f(solidP.dim, b.dim ?? 1);
+          gl.uniform2f(solidP.half_, b.half[0], b.half[1]); gl.uniform1f(solidP.kind, b.kind || 0); gl.uniform4fv(solidP.spot, b.spot || [0, 0, 0, 1]); gl.uniform4fv(solidP.rip, b.rip || NO_RIP); gl.uniform1f(solidP.heat, b.heat || 0); gl.uniform1f(solidP.dim, b.dim ?? 1); gl.uniform1f(solidP.gild, b.gild || 0);
           gl.drawElements(gl.TRIANGLES, b.mesh.n, gl.UNSIGNED_SHORT, 0);
         }
         gl.disable(gl.DEPTH_TEST); shine(lights);

@@ -83,6 +83,7 @@ def light(loc, e, s, col=(1, 1, 1)):
     l = bpy.data.lights.new('l', 'AREA'); l.energy = e; l.size = s; l.color = col; o = bpy.data.objects.new('l', l); sc.collection.objects.link(o)
     o.location = loc; o.rotation_euler = (Vector((0, 0, -.2)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
 light((-5, -7, 7), 1150, 5, (1, .97, .92)); light((5, -5, .5), 400, 6); light((3, 5, 5), 300, 3); light((-5, 3, 1), 120, 3)
+light((-1.5, -11, 2.2), 2300, 3.5)       # faint front light, so the black hat keeps its shape on dark backgrounds
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .48
 sc.render.engine = 'CYCLES'; sc.cycles.samples = int(samples); sc.cycles.use_denoising = True
 try:

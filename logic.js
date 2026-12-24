@@ -2,17 +2,71 @@
 (function (root) {
   const MINUTE = 60e3, HOUR = 60 * MINUTE;
   const PILES = ['hour', 'day', 'week', 'month'];
-  const POOL = [
-    'Ask for a discount somewhere you never would.', 'Eat out alone and leave your phone in your pocket.',
-    'Send a message to someone you admire.', 'Show someone a piece of work that is not finished.',
-    'Start a conversation with a stranger.', 'Say no to something you would usually accept.',
-    'Take a route home you have never taken.', 'Call someone you have not spoken to for a year.',
-    'Give an honest compliment to three people.', 'Do the thing you have put off the longest, for ten minutes.',
-    'Order something you cannot pronounce.', 'Finish your shower with one cold minute.',
-    'Ask a question in a room where you would stay quiet.', 'Record yourself speaking for two minutes, then watch it.',
-    'Go somewhere in your town you have never been.', 'Ask someone for blunt feedback and only say thank you.',
+  // Things you do alone, for yourself, and would rather not. Finishing one brings a golden one of the same kind, which is harder than all of them.
+  const ORDERS = {
+    cold: {
+      pool: ['Finish your shower with one cold minute.', 'Take a two-minute shower, all of it cold.', 'Stand outside in a T-shirt for ten minutes.'],
+      gold: ['Take a five-minute shower, all of it cold.', 'Sit in a cold bath up to your waist for four minutes.'],
+    },
+    strength: {
+      pool: [
+        'Do as many push-ups as you can in one go. Rest, then do it again.', 'Do 100 push-ups before midnight, in as many sets as you need.', 'Hold a plank for two minutes.',
+        'Hold a wall sit for two minutes.', 'Do 50 burpees, as fast as you can.', 'Do 150 squats without sitting down in between.',
+      ],
+      gold: ['Do 200 push-ups before midnight.', 'Do 100 burpees in one session.', 'Do 400 squats before midnight.', 'Hold a plank for eight minutes in total, before midnight.'],
+    },
+    run: {
+      pool: ['Run until you want to stop, then ten more minutes.', 'Run 5 km in under 30 minutes.', 'Sprint up a hill or a long staircase ten times.', 'Climb forty floors of stairs before midnight.'],
+      gold: ['Run 5 km in under 25 minutes.', 'Run 10 km without walking.', 'Climb a hundred floors of stairs before midnight.'],
+    },
+    walk: {
+      pool: ['Walk for an hour without a destination.', 'Walk 15,000 steps before midnight.', 'Take a route home you have never taken.', 'Go somewhere in your town you have never been.'],
+      gold: ['Walk 25,000 steps before midnight.', 'Walk 15 km in one go.'],
+    },
+    fast: {
+      pool: ['Fast for 16 hours, counted from your last meal.', 'Drink nothing but water until midnight.', 'Eat nothing sweet until midnight.'],
+      gold: ['Eat nothing more until midnight. Only water.', 'Fast for 20 hours, counted from your last meal.'],
+    },
+    silence: {
+      pool: [
+        'Go outside for an hour without your phone.', 'Sit in silence for fifteen minutes. No phone, no music.', 'Eat out alone and leave your phone in your pocket.',
+        'Delete the app that eats most of your time, for today.', 'Sleep tonight with your phone in another room.',
+      ],
+      gold: ['Sit in silence for a whole hour. No phone, no music.', 'Lock your phone in a drawer for four hours.'],
+    },
+    nerve: {
+      pool: ['Record yourself speaking for two minutes, then watch it.', 'Sing one whole song at full volume.', 'Wear the thing you never dare to wear.'],
+      gold: ['Record yourself singing a whole song, then watch it twice.', 'Go outside for an hour in the thing you never dare to wear.'],
+    },
+    make: {
+      pool: [
+        'Write one page about what you are avoiding.', 'Cook something you have never cooked.', 'Draw your own face in ten minutes, and keep it.',
+        'Make something ugly on purpose, and finish it.', 'Write a letter to yourself in ten years.',
+      ],
+      gold: ['Write five pages by hand without stopping.', 'Cook three courses you have never cooked.', 'Draw your own face ten times, and keep them all.'],
+    },
+    study: {
+      pool: ['Learn twenty words of a language you do not speak.', 'Read thirty pages without a break.'],
+      gold: ['Learn sixty words of a language you do not speak.', 'Read a hundred pages before midnight.'],
+    },
+    clean: {
+      pool: ['Do the thing you have put off the longest, for ten minutes.', 'Throw away ten things you only keep out of guilt.'],
+      gold: ['Finish the thing you have put off the longest. All of it.', 'Throw away fifty things before midnight.'],
+    },
+  };
+  const POOL = Object.values(ORDERS).flatMap((x) => x.pool);
+  // These became harder when the physical dares arrived. A stored pool that still has one gets all the dares.
+  const SOFT = ['Do push-ups until you cannot do one more.', 'Run until you want to stop, then one more minute.'];
+  const DARES = ['cold', 'strength', 'run', 'walk', 'fast'].flatMap((x) => ORDERS[x].pool);
+  // The first pool sent you to other people. These are taken out where they are still stored.
+  const RETIRED = [
+    'Ask for a discount somewhere you never would.', 'Send a message to someone you admire.', 'Show someone a piece of work that is not finished.',
+    'Start a conversation with a stranger.', 'Say no to something you would usually accept.', 'Call someone you have not spoken to for a year.',
+    'Give an honest compliment to three people.', 'Order something you cannot pronounce.', 'Ask a question in a room where you would stay quiet.',
+    'Ask someone for blunt feedback and only say thank you.',
   ];
-
+  // What an objective pays before the multiplier and a critical. Finishing it early pays more.
+  const WORTH = { hour: 100, day: 200, week: 300, month: 500 }, LATE = 50, SECRET = 1000, GOLD = 2500, CLEAR = 500, COMBO_MAX = 5;
   const pad = (n) => String(n).padStart(2, '0');
   const dayKey = (now) => { const d = new Date(now); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   /** The last millisecond of the day that lies [days] after now. Built from the calendar, so a clock change does not move it. */
@@ -45,8 +99,28 @@
       // The first version numbered its objectives, which two devices would both do
       const tasks = s.tasks.map((t) => (typeof t.id === 'number' ? { ...t, id: `${t.made.toString(36)}-${t.id}`, at: t.done || t.made } : t));
       const { v, pool, poolAt, secret, used } = { ...freshState(), ...s };
-      return { v: Math.max(2, v), tasks: tasks.sort(byId), pool, poolAt, secret: secret && { at: 0, ...secret }, used };
+      return renew({ v: Math.max(2, v), tasks: tasks.sort(byId), pool, poolAt, secret: secret && { at: 0, ...secret }, used });
     } catch { return freshState(); }
+  }
+
+  /** Swaps the retired ones for the new ones. Two devices that both do it end up with the same. */
+  function renew(s) {
+    if (s.pool.some((x) => RETIRED.includes(x))) {
+      const own = s.pool.filter((x) => !RETIRED.includes(x));
+      s.pool = s.poolAt ? [...own, ...POOL.filter((x) => !own.includes(x))] : [...POOL];
+      s.poolAt++; s.used = s.used.filter((x) => s.pool.includes(x));
+    }
+    if (s.pool.some((x) => SOFT.includes(x))) {
+      const own = s.pool.filter((x) => !SOFT.includes(x));
+      s.pool = s.poolAt ? [...own, ...DARES.filter((x) => !own.includes(x))] : [...POOL];
+      s.poolAt++; s.used = s.used.filter((x) => s.pool.includes(x));
+    }
+    const x = s.secret;
+    if (x && !x.done && RETIRED.includes(x.text)) {
+      const text = s.pool[Number(x.day.replaceAll('-', '')) % s.pool.length];
+      s.secret = { ...x, text, read: false, at: x.at + 1 }; if (!s.used.includes(text)) s.used.push(text);
+    }
+    return s;
   }
 
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -63,7 +137,9 @@
   }
   const find = (s, id) => s.tasks.find((t) => t.id === id && !t.gone);
   const late = (task, now) => !task.done && task.due < now;
-  const open = (s, now, pile) => s.tasks.filter((t) => !t.gone && !t.done && (!pile || pileOf(t, now) === pile)).sort((a, b) => a.due - b.due || a.made - b.made || byId(a, b));
+  // Where it stands in its pile: by its time, or where you put it. A place counts only in the pile it was given for.
+  const placeOf = (t, pile) => (pile && t.pile === pile ? t.pos : t.due);
+  const open = (s, now, pile) => s.tasks.filter((t) => !t.gone && !t.done && (!pile || pileOf(t, now) === pile)).sort((a, b) => placeOf(a, pile) - placeOf(b, pile) || a.made - b.made || byId(a, b));
   const redacted = (s, now) => s.tasks.filter((t) => !t.gone && t.done && !t.secret && dayKey(t.done) === dayKey(now)).sort((a, b) => b.done - a.done);
   /** Everything finished, newest first, in days. */
   function log(s) {
@@ -78,8 +154,42 @@
   /** 14:05 */
   const clock = (at) => { const d = new Date(at); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   function change(s, now, id, next) { const t = find(s, id); if (t) Object.assign(t, next, { at: after(now, t.at) }); return t; }
-  function toggle(s, now, id) { const t = find(s, id); return t && change(s, now, id, { done: t.done ? 0 : now }); }
-  function move(s, now, id, pile) { const t = find(s, id); return t && pileOf(t, now) !== pile ? change(s, now, id, { due: dueFor(pile, now) }) : t; }
+  /** Finished, with its points, or open again. */
+  function toggle(s, now, id, roll) {
+    const t = find(s, id);
+    if (!t) return t;
+    if (t.done) return change(s, now, id, { done: 0 });
+    const pay = payFor(s, now, t, worth(t, now), roll), clear = open(s, now).length === 1 && !s.tasks.some((x) => x.bonus && x.done && !x.gone && dayKey(x.done) === dayKey(now));
+    return change(s, now, id, { done: now, ...pay, bonus: clear ? CLEAR : 0 });
+  }
+
+  // ---- Points ----
+  // Everything follows from the finished objectives, so two devices agree on it and an undo takes it back.
+  const worth = (task, now) => (late(task, now) ? LATE : WORTH[pileOf(task, now)]);
+  const critical = (r) => (r < .01 ? 20 : r < .07 ? 5 : r < .27 ? 2 : 1);
+  const lastDone = (s) => s.tasks.reduce((a, t) => (!t.gone && t.done && t.combo && (!a || t.done > a.done) ? t : a), null);
+  /** The multiplier of the next objective: 2x within an hour of the last one, then 3x, up to 5x. */
+  function combo(s, now) {
+    const t = lastDone(s), left = t ? t.done + HOUR - now : 0;
+    return left > 0 ? { n: Math.min(COMBO_MAX, t.combo + 1), left: Math.min(left, HOUR) } : { n: 1, left: 0 };
+  }
+  // The first roll is kept, so undoing and finishing again cannot fish for a better one
+  function payFor(s, now, old, base, roll = Math.random) { const crit = (old && old.crit) || critical(roll()), { n } = combo(s, now); return { crit, combo: n, points: base * n * crit }; }
+  const points = (s) => s.tasks.reduce((sum, t) => sum + (t.done || t.gone ? (t.points || 0) + (t.bonus || 0) : 0), 0);
+  const earned = (t) => (t.done ? (t.points || 0) + (t.bonus || 0) : 0);
+  /** Into another pile, or to another place in its own. [at] is how many of the others stand before it. */
+  function move(s, now, id, pile, at) {
+    const t = find(s, id); if (!t) return t;
+    const list = open(s, now, pile), home = pileOf(t, now) === pile, next = home ? {} : { due: dueFor(pile, now) };
+    if (home && (at == null || list.indexOf(t) === at)) return t;
+    const rest = list.filter((x) => x !== t); if (at == null || !rest.length) return change(s, now, id, next);
+    const low = at > 0 ? placeOf(rest[at - 1], pile) : null, high = at < rest.length ? placeOf(rest[at], pile) : null;
+    if (low == null || high == null || high - low > 1) return change(s, now, id, { ...next, pile, pos: low == null ? high - MINUTE : high == null ? low + MINUTE : Math.floor((low + high) / 2) });
+    // No room between two with the same time, so the whole pile is numbered. A new one still comes last.
+    const end = placeOf(rest.at(-1), pile); rest.splice(at, 0, t);
+    rest.forEach((x, i) => change(s, now, x.id, { ...(x === t && next), pile, pos: end - (rest.length - i) * MINUTE }));
+    return find(s, id);
+  }
   /** A mark stays behind, so the other device removes it too. */
   function scrub(s, now, id) { s.tasks = s.tasks.map((t) => (t.id === id ? { id, gone: true, at: after(now, t.at) } : t)); }
   function setPool(s, now, pool) {
@@ -117,7 +227,11 @@
     const day = dayKey(now), old = s.secret;
     // The other device can be a time zone ahead
     if (old && old.day >= day && (old.text || !s.pool.length)) return false;
-    s.tasks = s.tasks.filter((t) => !(t.gone || t.done) || t.at > now - (t.done ? 365 : 30) * 24 * HOUR);
+    s.tasks = s.tasks.flatMap((t) => {
+      if (!(t.gone || t.done) || t.at > now - (t.done ? 365 : 30) * 24 * HOUR) return [t];
+      // Forgotten, but its points still count
+      const kept = (t.points || 0) + (t.bonus || 0); return kept ? [{ id: t.id, gone: true, at: t.at, points: kept }] : [];
+    });
     const text = draw(s, roll);
     // Not a change of yours, so an order opened on the other device wins
     s.secret = { day, text, read: false, swapped: false, done: 0, at: old && old.day === day ? after(now, old.at) : 0 };
@@ -125,23 +239,56 @@
   }
   const setSecret = (s, now, next) => { s.secret = { ...s.secret, ...next, at: after(now, s.secret.at) }; };
 
-  /** Finished, or open again. The log keeps a line about it. */
-  function endSecret(s, now, done) {
-    const x = s.secret, id = `secret-${x.day}`, old = s.tasks.find((t) => t.id === id);
-    setSecret(s, now, done ? { done: now } : { done: 0, read: false });
+  /** Writes a finished order into the log, or takes it out again. What it once rolled stays, so nobody can fish for a critical. */
+  function book(s, now, id, done, base, roll, more) {
+    const old = s.tasks.find((t) => t.id === id);
     if (!done && !old) return;
-    const at = after(now, old && old.at);
-    s.tasks = [...s.tasks.filter((t) => t !== old), done ? { id, text: x.text, made: now, due: endOfDay(now), done: now, at, secret: true } : { id, gone: true, at }].sort(byId);
+    const at = after(now, old && old.at), pay = done ? payFor(s, now, old, base, roll) : { crit: old.crit };
+    s.tasks = [...s.tasks.filter((t) => t !== old), done ? { id, made: now, due: endOfDay(now), done: now, at, secret: true, ...more, ...pay } : { id, gone: true, at, ...pay }].sort(byId);
   }
 
-  /** New orders, once a day, in a new sealed envelope. */
+  /** A harder one of the same kind. One you wrote yourself has no kind, so it comes back as its own harder version. */
+  function goldFor(text, roll) {
+    const kind = Object.values(ORDERS).find((x) => x.pool.includes(text));
+    return kind ? kind.gold[Math.min(kind.gold.length - 1, Math.floor(roll() * kind.gold.length))] : `Once more, and twice as hard: ${text}`;
+  }
+
+  /** Finished, which brings a golden one, or open again. The golden one stays the same when you finish it a second time. */
+  function endSecret(s, now, done, roll = Math.random) {
+    const x = s.secret;
+    if (!done && x.gold && x.gold.done) endGold(s, now, false);
+    book(s, now, `secret-${x.day}`, done, SECRET, roll, { text: x.text });
+    const gold = { text: (x.gold && x.gold.text) || (done ? goldFor(x.text, roll) : ''), read: false, done: 0 };
+    setSecret(s, now, { ...(done ? { done: now } : { done: 0, read: false }), ...(gold.text && { gold }) });
+  }
+  const setGold = (s, now, next) => setSecret(s, now, { gold: { ...s.secret.gold, ...next } });
+  /** The golden one is there once the first is finished. */
+  const goldOf = (s) => (s.secret && s.secret.done && s.secret.gold) || null;
+  function endGold(s, now, done, roll) {
+    book(s, now, `gold-${s.secret.day}`, done, GOLD, roll, { text: s.secret.gold.text, gold: true });
+    setGold(s, now, done ? { done: now } : { done: 0, read: false });
+  }
+
+  /** Another order in a new sealed envelope. The golden one belonged to the old order. */
+  function redraw(s, now, roll, next) {
+    const old = s.secret.text;
+    let text = draw(s, roll);
+    if (text === old && s.pool.length > 1) text = draw(s, roll);
+    const { gold, ...rest } = s.secret; s.secret = rest;
+    setSecret(s, now, { text, read: false, ...next });
+  }
+  /** New orders, once a day. */
   function swap(s, now, roll = Math.random) {
     const x = s.secret;
     if (!x || x.swapped || x.done || s.pool.length < 2) return false;
-    let text = draw(s, roll);
-    if (text === x.text) text = draw(s, roll);
-    setSecret(s, now, { text, swapped: true, read: false });
+    redraw(s, now, roll, { swapped: true });
     return true;
+  }
+  /** The day starts over: what was finished is open again, and a new sealed envelope lies there. */
+  function reroll(s, now, roll = Math.random) {
+    if (!s.secret) return;
+    if (s.secret.done) endSecret(s, now, false);
+    redraw(s, now, roll, { swapped: false });
   }
 
   // ---- Two devices ----
@@ -187,5 +334,5 @@
     return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
   }
 
-  root.Logic = { PILES, POOL, HOUR, dayKey, endOfDay, endOfMonth, dueFor, pileOf, freshState, revive, add, find, late, open, redacted, log, clock, endSecret, toggle, move, scrub, change, setPool, undoOf, undo, wake, setSecret, swap, same, merge, missing, brief, left };
+  root.Logic = { PILES, POOL, CLEAR, worth, combo, points, earned, HOUR, dayKey, endOfDay, endOfMonth, dueFor, pileOf, freshState, revive, add, find, late, open, redacted, log, clock, endSecret, goldOf, setGold, endGold, reroll, ORDERS, toggle, move, scrub, change, setPool, undoOf, undo, wake, setSecret, swap, same, merge, missing, brief, left };
 })(globalThis);

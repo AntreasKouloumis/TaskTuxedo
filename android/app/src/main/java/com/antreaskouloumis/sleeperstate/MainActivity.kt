@@ -300,10 +300,14 @@ open class MainActivity : Activity() {
     private fun keepClearOfBars(frame: View) {
         if (Build.VERSION.SDK_INT < 30) return
         window.setDecorFitsSystemWindows(false)
-        if (floating) window.navigationBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
         frame.setOnApplyWindowInsetsListener { v, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+            v.setPadding(bars.left, bars.top, bars.right, keyboard)
+            // The walkie-talkie runs on behind the navigation bar. The page only keeps its keys above it.
+            run("SleeperState.bar(${if (keyboard > 0) 0 else (bars.bottom / resources.displayMetrics.density).toInt()})")
             WindowInsets.CONSUMED
         }
     }

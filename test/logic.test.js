@@ -36,7 +36,8 @@ test('finishing can be undone, and is forgotten the next day', () => {
   L.wake(s, at(56));
   assert.deepEqual(L.log(s).map((x) => [x.day, x.tasks.length]), [[L.dayKey(at(23)), 1]]);
   L.wake(s, at(23 + 366));
-  assert.equal(s.tasks.length, 0);
+  assert.equal(L.log(s).length, 0);
+  assert.equal(L.points(s) > 0, true, 'the points stay');
 });
 test('the log lists days and times, with the Secret Objective', () => {
   const s = L.freshState();
@@ -95,4 +96,92 @@ test('the first version of the storage is carried over', () => {
   assert.equal(s.tasks[0].at, at(1));
   assert.deepEqual(s.pool, ['Go']);
   assert.ok(!('sound' in s));
+});
+
+const plain = () => .5, five = () => .05;
+test('early pays more than late, and each one within the hour pays more', () => {
+  const s = L.freshState(), ids = ['month', 'week', 'day', 'hour'].map((p) => L.add(s, at(1), p, p).id), left = L.add(s, at(1), 'open', 'month');
+  const got = ids.map((id, i) => L.toggle(s, at(1, 9, i), id, plain).points);
+  assert.deepEqual(got, [500, 300 * 2, 200 * 3, 100 * 4]);
+  assert.deepEqual(L.combo(s, at(1, 9, 3)), { n: 5, left: L.HOUR });
+  assert.equal(L.combo(s, at(1, 10, 3)).n, 1);
+  assert.equal(L.worth(left, at(33)), 50);
+  assert.equal(L.points(s), 2100);
+});
+test('an undo takes the points and the multiplier back, and keeps the critical', () => {
+  const s = L.freshState(), a = L.add(s, at(1), 'a'), b = L.add(s, at(1), 'b');
+  assert.equal(L.toggle(s, at(1), a.id, five).points, 1000);
+  L.toggle(s, at(1), a.id);
+  assert.equal(L.points(s), 0); assert.equal(L.combo(s, at(1)).n, 1);
+  assert.equal(L.toggle(s, at(1), a.id, plain).points, 1000);
+  L.scrub(s, at(1, 10), a.id);
+  assert.equal(L.points(s), 0, 'burned points are gone');
+  assert.ok(b);
+});
+test('clearing everything pays once a day', () => {
+  const s = L.freshState();
+  const one = (d, h) => { const t = L.add(s, at(d, h), 'x'); return L.toggle(s, at(d, h), t.id, plain).bonus; };
+  assert.deepEqual([one(1, 9), one(1, 14), one(2, 9)], [L.CLEAR, 0, L.CLEAR]);
+});
+test('the Secret Objective pays, and not twice', () => {
+  const s = L.freshState(); L.wake(s, at(1));
+  L.endSecret(s, at(1), true, five); assert.equal(L.points(s), 5000);
+  L.endSecret(s, at(1) + 1, false); assert.equal(L.points(s), 0);
+  L.endSecret(s, at(1) + 2, true, plain); assert.equal(L.points(s), 5000);
+});
+test('a finished Secret Objective brings a harder one of the same kind', () => {
+  for (const kind of Object.values(L.ORDERS)) for (const text of kind.pool) {
+    const s = L.freshState(); L.wake(s, at(1)); L.setSecret(s, at(1), { text });
+    assert.equal(L.goldOf(s), null);
+    L.endSecret(s, at(1), true, plain); assert.ok(kind.gold.includes(L.goldOf(s).text)); assert.equal(L.goldOf(s).read, false);
+  }
+  const s = L.freshState(); L.wake(s, at(1)); L.setSecret(s, at(1), { text: 'Mine' }); L.endSecret(s, at(1), true, plain);
+  assert.match(L.goldOf(s).text, /Mine$/);
+});
+test('the golden one pays, can be taken back, and stays the same', () => {
+  const s = L.freshState(); L.wake(s, at(1)); L.endSecret(s, at(1), true, plain);
+  const { text } = L.goldOf(s), before = structuredClone(s);
+  L.endGold(s, at(1) + 1, true, plain); assert.equal(L.points(s), 1000 + 2500 * 2); assert.equal(L.log(s)[0].tasks.length, 2);
+  assert.deepEqual(L.merge(before, s), L.merge(s, before)); assert.ok(L.goldOf(L.merge(before, s)).done);
+  L.endGold(s, at(1) + 2, false); assert.equal(L.points(s), 1000); assert.equal(L.goldOf(s).read, false);
+  L.endGold(s, at(1) + 3, true, plain); L.endSecret(s, at(1) + 4, false); assert.equal(L.points(s), 0); assert.equal(L.goldOf(s), null);
+  L.endSecret(s, at(1) + 5, true, () => .99); assert.equal(L.goldOf(s).text, text); assert.equal(L.goldOf(s).done, 0);
+});
+test('a reset brings a new sealed envelope, also after the golden one', () => {
+  const s = L.freshState(); L.wake(s, at(1)); L.swap(s, at(1)); L.endSecret(s, at(1), true, plain); L.endGold(s, at(1), true, plain);
+  const { text } = s.secret; L.reroll(s, at(1) + 9);
+  assert.notEqual(s.secret.text, text); assert.equal(s.secret.read, false); assert.equal(s.secret.done, 0); assert.equal(s.secret.swapped, false);
+  assert.equal(L.goldOf(s), null); assert.ok(!('gold' in s.secret)); assert.equal(L.points(s), 0);
+});
+test('a stored pool gets the physical dares once, and what you removed stays away', () => {
+  const store = (pool) => L.revive(JSON.stringify({ v: 2, tasks: [], pool, poolAt: 7, secret: null, used: [] }));
+  const s = store(['Mine', 'Do push-ups until you cannot do one more.']);
+  assert.equal(s.pool[0], 'Mine'); assert.ok(s.pool.includes('Run 5 km in under 30 minutes.')); assert.ok(!s.pool.includes('Read thirty pages without a break.'));
+  assert.equal(s.poolAt, 8); assert.deepEqual(L.revive(JSON.stringify(s)), s); assert.deepEqual(store(['Mine']).pool, ['Mine']);
+});
+test('orders about other people leave a stored pool, your own stay', () => {
+  const old = 'Start a conversation with a stranger.', secret = { day: '2026-12-23', text: old, read: true, swapped: false, done: 0, at: 5 };
+  const store = (pool, poolAt) => L.revive(JSON.stringify({ v: 2, tasks: [], pool, poolAt, secret, used: [old] }));
+  assert.deepEqual(store([old, L.POOL[0]], 0).pool, L.POOL);
+  const s = store([old, 'Mine'], 7);
+  assert.equal(s.pool[0], 'Mine'); assert.equal(s.pool.length, L.POOL.length + 1); assert.equal(s.poolAt, 8);
+  assert.ok(s.pool.includes(s.secret.text)); assert.equal(s.secret.read, false);
+  assert.deepEqual(L.revive(JSON.stringify(s)), s);
+});
+
+test('an objective goes where you put it, also between two with the same time', () => {
+  const s = L.freshState(), now = at(23), names = (pile = 'day', t = now) => L.open(s, t, pile).map((x) => x.text).join('');
+  const [a, b, c, w] = [['A', 'day'], ['B', 'day'], ['C', 'day'], ['W', 'week']].map(([text, pile], i) => L.add(s, now + i, text, pile));
+  assert.equal(names(), 'ABC');
+  const before = structuredClone(s);
+  L.move(s, now + 9, c.id, 'day', 1); assert.equal(names(), 'ACB');
+  L.move(s, now + 9, b.id, 'day', 0); assert.equal(names(), 'BAC');
+  L.move(s, now + 9, b.id, 'day', 2); assert.equal(names(), 'ACB');
+  L.move(s, now + 9, w.id, 'day', 1); assert.equal(names(), 'AWCB'); assert.equal(L.pileOf(w, now), 'day');
+  const at1 = structuredClone(s); L.move(s, now + 9, w.id, 'day', 1); assert.deepEqual(s, at1);
+  // One that has no place yet comes last, and a place in one pile means nothing in the next
+  L.move(s, now + 9, a.id, 'week', 0); assert.equal(names(), 'WCB'); assert.equal(names('week'), 'A');
+  // The other device gets the same order
+  assert.equal(L.open(L.merge(before, s), now, 'day').map((x) => x.text).join(''), 'WCB');
+  L.undo(s, now + 20, L.undoOf(before, s)); assert.equal(names(), 'ABC'); assert.equal(names('week'), 'W');
 });

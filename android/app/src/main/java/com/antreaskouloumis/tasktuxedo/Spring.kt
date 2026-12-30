@@ -1,4 +1,4 @@
-package com.antreaskouloumis.sleeperstate
+package com.antreaskouloumis.tasktuxedo
 
 import kotlin.math.abs
 import kotlin.math.sqrt

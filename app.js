@@ -1,11 +1,11 @@
 // The screen: the radio, the dossier, the Secret Objective and the settings.
 (function () {
-  const L = Logic, KEY = 'sleeperstate';
+  const L = Logic, KEY = 'tasktuxedo';
   // In the Windows app an open pane lives in a window of its own, see openPane
   let away = null;
   const $ = (id) => document.getElementById(id) || (away && away.document.getElementById(id));
   // The Android and Windows apps put this object in the page. A browser does not have it.
-  const phone = window.SleeperStateApp, onPc = !!phone && phone.kind() === 'pc';
+  const phone = window.TaskTuxedoApp, onPc = !!phone && phone.kind() === 'pc';
   const NAMES = { hour: ['Immediate', 'next hour'], day: ['Tonight', 'end of day'], week: ['This week', 'end of week'], month: ['Long game', 'end of month'] };
 
   let lab = false, offset = 0, state, talk = null, drag = null, undo = null, undoTimer, lineTimer, sync = null, linkOn = false;
@@ -407,7 +407,7 @@
   }
 
   // ---- What Android calls ----
-  window.SleeperState = {
+  window.TaskTuxedo = {
     /** The bubble is held: the microphone is open already. */
     talking() { if ($('settings').open) $('settings').close(); if (drag) endDrag(false); openMic({ bubble: true }); },
     heard(text, final) {
@@ -625,7 +625,7 @@
     openPane($('pair'));
     $('code').hidden = !host;
     if (!host) { $('pairHelp').textContent = 'There is no relay yet. Pair your phone with LaunchWick once, or enter an address under Relay.'; return; }
-    $('pairHelp').textContent = 'On your phone, open the settings of SleeperState, tap Pair with PC and point it here.';
+    $('pairHelp').textContent = 'On your phone, open the settings of TaskTuxedo, tap Pair with PC and point it here.';
     const offer = Sync.offer(host, (link) => {
       // A new phone takes the place of the old one
       if (sync) { const old = sync; sync = null; old.forget(); }
@@ -647,11 +647,12 @@
     if (onPc) {
       $('pairNew').onclick = () => { keepSettings(); showCode(); };
       $('relayChange').onclick = () => { $('relayRow').hidden = true; $('relayField').hidden = false; $('relay').focus(); };
-      addEventListener('keydown', (e) => { if (e.key === 'Escape' && !window.SleeperState.back()) phone.hide(); });
+      addEventListener('keydown', (e) => { if (e.key === 'Escape' && !window.TaskTuxedo.back()) phone.hide(); });
     }
   }
 
   // ---- Start ----
+  try { L.adopt(localStorage); } catch { /* storage is off */ }
   state = load();
   let quiet = false, still = false;
   try { quiet = localStorage.getItem(KEY + '.quiet') === '1'; still = localStorage.getItem(KEY + '.nomusic') === '1'; } catch { /* storage is off */ }

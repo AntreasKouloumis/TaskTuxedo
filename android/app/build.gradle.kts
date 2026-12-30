@@ -8,10 +8,10 @@ val web = tasks.register<Copy>("copyWeb") {
 tasks.named("preBuild") { dependsOn(web) }
 
 android {
-    namespace = "com.antreaskouloumis.sleeperstate"
+    namespace = "com.antreaskouloumis.tasktuxedo"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.antreaskouloumis.sleeperstate"
+        applicationId = "com.antreaskouloumis.tasktuxedo"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

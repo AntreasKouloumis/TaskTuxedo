@@ -1,4 +1,4 @@
-package com.antreaskouloumis.sleeperstate
+package com.antreaskouloumis.tasktuxedo
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -53,9 +53,9 @@ open class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         ear = Ear(this, { text, final ->
-            run("SleeperState.heard(${JSONObject.quote(text)}, $final)")
+            run("TaskTuxedo.heard(${JSONObject.quote(text)}, $final)")
             if (final && quick) main.postDelayed(leave, 2200)
-        }, { why -> quick = false; run("SleeperState.failed(${JSONObject.quote(why)})") })
+        }, { why -> quick = false; run("TaskTuxedo.failed(${JSONObject.quote(why)})") })
         val frame = FrameLayout(this)
         web = page()
         val height = if (floating) (resources.displayMetrics.heightPixels * 0.86).toInt() else MATCH_PARENT
@@ -96,7 +96,7 @@ open class MainActivity : Activity() {
     override fun onStop() {
         main.removeCallbacks(leave)
         quick = false
-        if (ear.busy) { ear.close(); run("SleeperState.failed('Cut off. Say again.')") }
+        if (ear.busy) { ear.close(); run("TaskTuxedo.failed('Cut off. Say again.')") }
         web.onPause()
         Store.screens--
         Link.release(this)
@@ -118,7 +118,7 @@ open class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        web.evaluateJavascript("!!(window.SleeperState && SleeperState.back())") {
+        web.evaluateJavascript("!!(window.TaskTuxedo && TaskTuxedo.back())") {
             if (it != "true") if (floating) finish() else moveTaskToBack(true)
         }
     }
@@ -145,7 +145,7 @@ open class MainActivity : Activity() {
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         webViewClient = Web()
-        addJavascriptInterface(Screen(), "SleeperStateApp")
+        addJavascriptInterface(Screen(), "TaskTuxedoApp")
         loadUrl(Link.HOME + "index.html")
     }
 
@@ -201,7 +201,7 @@ open class MainActivity : Activity() {
         if (loaded) web.evaluateJavascript(script, null) else waiting += script
     }
 
-    private fun redraw() = run("SleeperState.drawPhone()")
+    private fun redraw() = run("TaskTuxedo.drawPhone()")
 
     // ---------- the PC ----------
 
@@ -220,7 +220,7 @@ open class MainActivity : Activity() {
 
     /** A code read by another app: ask first, because any page could open such a link. */
     private fun opened(intent: Intent?) {
-        val code = intent?.dataString?.takeIf { it.startsWith("sleeperstate://") } ?: return
+        val code = intent?.dataString?.takeIf { it.startsWith("tasktuxedo://") } ?: return
         AlertDialog.Builder(this).setMessage(R.string.pair_ask)
             .setPositiveButton(R.string.pair) { _, _ -> Link.pair(this, code) }
             .setNegativeButton(R.string.not_now, null).show()
@@ -237,7 +237,7 @@ open class MainActivity : Activity() {
         if (ear.busy) return
         main.removeCallbacks(leave)
         quick = true
-        run("SleeperState.talking()")
+        run("TaskTuxedo.talking()")
         if (micAllowed()) ear.start()
     }
 
@@ -252,7 +252,7 @@ open class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
         if (code == MIC) {
             val yes = results.firstOrNull() == PackageManager.PERMISSION_GRANTED
-            run("SleeperState.failed(${JSONObject.quote(getString(if (yes) R.string.mic_ready else R.string.mic_blocked))})")
+            run("TaskTuxedo.failed(${JSONObject.quote(getString(if (yes) R.string.mic_ready else R.string.mic_blocked))})")
             return
         }
         redraw()
@@ -307,7 +307,7 @@ open class MainActivity : Activity() {
             val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
             v.setPadding(bars.left, bars.top, bars.right, keyboard)
             // The walkie-talkie runs on behind the navigation bar. The page only keeps its keys above it.
-            run("SleeperState.bar(${if (keyboard > 0) 0 else (bars.bottom / resources.displayMetrics.density).toInt()})")
+            run("TaskTuxedo.bar(${if (keyboard > 0) 0 else (bars.bottom / resources.displayMetrics.density).toInt()})")
             WindowInsets.CONSUMED
         }
     }

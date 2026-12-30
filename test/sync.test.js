@@ -102,7 +102,7 @@ test('a scanned code pairs once and gives a new secret', async () => {
   assert.deepEqual(pc, phone);
   assert.equal(offer.code.includes(pc.secret), false);
   S.accept('https://example.com', () => {}, (e) => { failed = e; }, net.open);
-  assert.equal(failed, 'That is not a SleeperState code.');
+  assert.equal(failed, 'That is not a TaskTuxedo code.');
   offer.stop();
 });
 

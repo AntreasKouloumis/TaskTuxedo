@@ -1,4 +1,4 @@
-package com.antreaskouloumis.sleeperstate
+package com.antreaskouloumis.tasktuxedo
 
 import org.json.JSONObject
 import java.time.Instant

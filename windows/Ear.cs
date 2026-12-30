@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Speech.Recognition;
 
-namespace SleeperState;
+namespace TaskTuxedo;
 
 /// <summary>
 /// Listens while the button is held, with the recognizer that is part of Windows. It works without internet, and the voice

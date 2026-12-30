@@ -2,20 +2,20 @@
 // The room's name and the keys all come from one secret that the pairing code carries. No DOM in here, so Node can test it.
 (function (root) {
   const L = root.Logic;
-  const CODE = /^sleeperstate:\/\/([A-Za-z0-9.-]+(?::\d+)?)\/([A-Za-z0-9_-]{43})$/;
+  const CODE = /^tasktuxedo:\/\/([A-Za-z0-9.-]+(?::\d+)?)\/([A-Za-z0-9_-]{43})$/;
   const PING_MS = 45e3, PONG_MS = 8e3;
   const text = new TextEncoder(), words = new TextDecoder();
 
   const to64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const from64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const secret = () => to64(crypto.getRandomValues(new Uint8Array(32)));
-  const code = (host, key) => `sleeperstate://${host}/${key}`;
+  const code = (host, key) => `tasktuxedo://${host}/${key}`;
   const parse = (s) => { const m = CODE.exec(String(s).trim()); return m && { host: m[1], secret: m[2] }; };
 
   // One key for each direction, so a message can never be sent back to the side it came from.
   async function keysOf(link, role) {
     const base = await crypto.subtle.importKey('raw', from64(link.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    const make = async (label) => new Uint8Array(await crypto.subtle.sign('HMAC', base, text.encode('sleeperstate ' + label)));
+    const make = async (label) => new Uint8Array(await crypto.subtle.sign('HMAC', base, text.encode('tasktuxedo ' + label)));
     const aes = async (label, use) => crypto.subtle.importKey('raw', await make(label), 'AES-GCM', false, [use]);
     const other = role === 'pc' ? 'phone' : 'pc';
     return { room: to64(await make('room')).slice(0, 22), out: await aes('from ' + role, 'encrypt'), in: await aes('from ' + other, 'decrypt') };
@@ -142,7 +142,7 @@
   }
   function accept(scanned, done, fail, open) {
     const once = parse(scanned);
-    if (!once) { fail('That is not a SleeperState code.'); return; }
+    if (!once) { fail('That is not a TaskTuxedo code.'); return; }
     const link = { host: once.host, secret: secret() };
     const late = setTimeout(() => { line.stop(); fail('Your PC did not answer. Show a new code and scan it again.'); }, 20000);
     const line = connect(once, 'phone', {

@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The app is called TaskTuxedo now. It was SleeperState before. The Windows app copies the old objectives on its first start, and the phone gets them from the PC after pairing.
 - Hold to talk: dictate objectives, with the speech recognized on the phone and without internet.
 - Four piles by deadline: Immediate, Tonight, This week and Long game. Objectives move up as their time runs out.
 - A sealed Secret Objective every day, from a pool you can edit.

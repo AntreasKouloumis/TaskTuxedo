@@ -103,6 +103,16 @@
     } catch { return freshState(); }
   }
 
+  /** The app was called SleeperState until 26 Dec 2026. What that one saved is copied once, and the old entries stay as a backup. */
+  function adopt(store) {
+    const old = 'sleeperstate';
+    for (const key of Array.from({ length: store.length }, (_, i) => store.key(i))) {
+      if (key !== old && !key.startsWith(old + '.')) continue;
+      const next = 'tasktuxedo' + key.slice(old.length);
+      if (store.getItem(next) === null) store.setItem(next, store.getItem(key));
+    }
+  }
+
   /** Swaps the retired ones for the new ones. Two devices that both do it end up with the same. */
   function renew(s) {
     if (s.pool.some((x) => RETIRED.includes(x))) {
@@ -232,12 +242,12 @@
       // Forgotten, but its points still count
       const kept = (t.points || 0) + (t.bonus || 0); return kept ? [{ id: t.id, gone: true, at: t.at, points: kept }] : [];
     });
-    const text = draw(s, roll);
-    // Not a change of yours, so an order opened on the other device wins
-    s.secret = { day, text, read: false, swapped: false, done: 0, at: old && old.day === day ? after(now, old.at) : 0 };
+    // Not a change of yours, so an order opened on the other device wins. An empty device stays below 0, so a new phone never replaces the order of the PC.
+    const empty = !s.tasks.length && !s.poolAt, text = draw(s, roll);
+    s.secret = { day, text, read: false, swapped: false, done: 0, at: old && old.day === day ? after(now, old.at) : empty ? -1 : 0 };
     return true;
   }
-  const setSecret = (s, now, next) => { s.secret = { ...s.secret, ...next, at: after(now, s.secret.at) }; };
+  const setSecret = (s, now, next) => { s.secret = { ...s.secret, ...next, at: s.secret.at < 0 ? s.secret.at / 2 : after(now, s.secret.at) }; };
 
   /** Writes a finished order into the log, or takes it out again. What it once rolled stays, so nobody can fish for a critical. */
   function book(s, now, id, done, base, roll, more) {
@@ -305,7 +315,7 @@
     const pool = a.poolAt > b.poolAt ? a : b.poolAt > a.poolAt ? b : { pool: either(a.pool, b.pool), poolAt: a.poolAt };
     // The list of used ones belongs to the order that wins
     const one = { secret: a.secret, used: a.used }, two = { secret: b.secret, used: b.used }, x = a.secret, y = b.secret;
-    const order = !x || !y ? (x ? one : y ? two : either(one, two)) : x.day !== y.day ? (x.day > y.day ? one : two) : x.at !== y.at ? (x.at > y.at ? one : two) : either(one, two);
+    const order = !x || !y ? (x ? one : y ? two : either(one, two)) : x.at < 0 !== y.at < 0 ? (y.at < 0 ? one : two) : x.day !== y.day ? (x.day > y.day ? one : two) : x.at !== y.at ? (x.at > y.at ? one : two) : either(one, two);
     return structuredClone({ v: 2, tasks: [...tasks.values()].sort(byId), pool: pool.pool, poolAt: pool.poolAt, ...order });
   }
 
@@ -334,5 +344,5 @@
     return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
   }
 
-  root.Logic = { PILES, POOL, CLEAR, worth, combo, points, earned, HOUR, dayKey, endOfDay, endOfMonth, dueFor, pileOf, freshState, revive, add, find, late, open, redacted, log, clock, endSecret, goldOf, setGold, endGold, reroll, ORDERS, toggle, move, scrub, change, setPool, undoOf, undo, wake, setSecret, swap, same, merge, missing, brief, left };
+  root.Logic = { PILES, POOL, CLEAR, worth, combo, points, earned, HOUR, dayKey, endOfDay, endOfMonth, dueFor, pileOf, freshState, revive, adopt, add, find, late, open, redacted, log, clock, endSecret, goldOf, setGold, endGold, reroll, ORDERS, toggle, move, scrub, change, setPool, undoOf, undo, wake, setSecret, swap, same, merge, missing, brief, left };
 })(globalThis);

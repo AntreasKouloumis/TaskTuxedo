@@ -1,4 +1,4 @@
-package com.antreaskouloumis.sleeperstate
+package com.antreaskouloumis.tasktuxedo
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

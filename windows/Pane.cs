@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 
-namespace SleeperState;
+namespace TaskTuxedo;
 
 /// <summary>A small window for the settings, the editor or the pairing code. The page fills it and draws its title bar.</summary>
 class Pane : Form
@@ -11,7 +11,7 @@ class Pane : Form
 
     public Pane(Panel owner)
     {
-        Text = "SleeperState";
+        Text = "TaskTuxedo";
         Icon = Shell.AppIcon();
         BackColor = Color.FromArgb(15, 20, 23);
         FormBorderStyle = FormBorderStyle.None;

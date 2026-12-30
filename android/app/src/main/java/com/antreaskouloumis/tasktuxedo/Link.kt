@@ -1,4 +1,4 @@
-package com.antreaskouloumis.sleeperstate
+package com.antreaskouloumis.tasktuxedo
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -117,7 +117,7 @@ object Link {
 
                 @JavascriptInterface
                 fun say(text: String) { main.post { Toast.makeText(app, text, Toast.LENGTH_LONG).show() } }
-            }, "SleeperStateApp")
+            }, "TaskTuxedoApp")
             loadUrl(HOME + "sync.html")
         }
         app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)

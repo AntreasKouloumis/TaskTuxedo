@@ -1,4 +1,4 @@
-# Draws the SleeperState icon: blender -b --factory-startup -P SleeperState.py -- out.png 1024 128
+# Draws the TaskTuxedo icon: blender -b --factory-startup -P TaskTuxedo.py -- out.png 1024 128
 import bpy, sys
 from math import sin, cos, pi, sqrt, radians, exp
 from mathutils import Vector

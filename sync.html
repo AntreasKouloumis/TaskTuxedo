@@ -2,11 +2,11 @@
 <!-- The Android app runs this page without a screen, so the phone stays equal to the PC while the app is closed. -->
 <html lang="en">
 <meta charset="utf-8">
-<title>SleeperState sync</title>
+<title>TaskTuxedo sync</title>
 <script src="logic.js"></script>
 <script src="sync.js"></script>
 <script>
-  const KEY = 'sleeperstate', phone = window.SleeperStateApp, L = Logic;
+  const KEY = 'tasktuxedo', phone = window.TaskTuxedoApp, L = Logic;
   const load = () => L.revive(localStorage.getItem(KEY));
   let state = load(), sync = null;
   function put(next) {

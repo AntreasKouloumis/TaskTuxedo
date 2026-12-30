@@ -45,3 +45,23 @@ test('only what is missing travels', () => {
   const t = L.add(a, at(23), 'new');
   assert.deepEqual(L.missing(a, b, true).tasks.map((x) => x.id), [t.id]);
 });
+test('a new, empty phone gets everything and never replaces anything on the PC', () => {
+  for (const read of [false, true]) for (const day of [23, 24]) {
+    const pc = L.freshState();
+    L.setPool(pc, at(1), [...L.POOL, 'Mine']);
+    for (let d = 1; d <= 23; d++) L.wake(pc, at(d));
+    const done = L.add(pc, at(23), 'done'), burned = L.add(pc, at(23), 'burned'); L.add(pc, at(23), 'open', 'week');
+    L.toggle(pc, at(23), done.id, () => .9); L.scrub(pc, at(23), burned.id); L.endSecret(pc, at(23, 10), true, () => .9);
+    const phone = L.freshState(); L.wake(phone, at(day, 11));
+    if (read) L.setSecret(phone, at(day, 12), { read: true });
+    const x = both(pc, phone);
+    assert.ok(L.same(x, pc), `opened first: ${read}, day ${day}`);
+    assert.equal(L.points(x), L.points(pc)); assert.ok(L.goldOf(x));
+  }
+});
+test('a PC that has only its first order still beats an empty phone', () => {
+  const pc = L.freshState(), phone = L.freshState();
+  L.add(pc, at(23), 'x'); L.wake(pc, at(23), () => 0); L.wake(phone, at(23), () => .9);
+  assert.equal(both(pc, phone).secret.text, pc.secret.text);
+  assert.deepEqual(both(pc, phone).used, pc.used);
+});

@@ -1,4 +1,4 @@
-package com.antreaskouloumis.sleeperstate
+package com.antreaskouloumis.tasktuxedo
 
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
@@ -129,7 +129,7 @@ class BubbleService : Service() {
             ObjectAnimator.ofFloat(view, axis, 1f, 0.9f, 1f, 0.9f, 1f).setDuration(620).start()
     }
 
-    /** What SleeperState adds to the glass: the number of open objectives, and a ring while it listens or one is late. */
+    /** What TaskTuxedo adds to the glass: the number of open objectives, and a ring while it listens or one is late. */
     private class Marks(context: Context) : View(context) {
         var open = 0
         var late = false

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SleeperState</string>
-    <string name="bubble_offer">Keep a bubble over your other apps? Hold it to dictate, tap it to see your objectives. If Android shows a list of apps next, choose SleeperState and allow it.</string>
+    <string name="app_name">TaskTuxedo</string>
+    <string name="bubble_offer">Keep a bubble over your other apps? Hold it to dictate, tap it to see your objectives. If Android shows a list of apps next, choose TaskTuxedo and allow it.</string>
     <string name="turn_on">Turn on</string>
     <string name="turn_off">Turn off</string>
     <string name="not_now">Not now</string>
-    <string name="bubble_on">The SleeperState bubble is on</string>
-    <string name="nags_blocked">Notifications are blocked. Allow them for SleeperState in Android\'s settings.</string>
+    <string name="bubble_on">The TaskTuxedo bubble is on</string>
+    <string name="nags_blocked">Notifications are blocked. Allow them for TaskTuxedo in Android\'s settings.</string>
     <string name="unpair">Unpair</string>
     <string name="unpair_ask">Unpair this phone? You need a new code from your PC to connect again. Both keep the objectives they have.</string>
     <string name="cancel">Cancel</string>

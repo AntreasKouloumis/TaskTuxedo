@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
-namespace SleeperState;
+namespace TaskTuxedo;
 
 /// <summary>
 /// One window that folds like LaunchWick: a small tab in a corner of the screen, and the page under the same header when it is unfolded.
@@ -13,6 +13,7 @@ namespace SleeperState;
 /// </summary>
 class Panel : Form
 {
+    // Never shown. The browser files the objectives under this address, so another one would start empty. It is from when the app was called SleeperState.
     const string Home = "https://sleeperstate.test/";
     // Folded size shared with LaunchWick
     const int FoldedWidth = 200, HeadHeight = 32, OpenWidth = 410, OpenHeight = 860;
@@ -30,15 +31,15 @@ class Panel : Form
     readonly Ear ear;
     string tip = "";
     long beating;
-    bool open, big, quietly = true;
+    bool open, big, over, quietly = true; // over: the mouse is on the tab
     int hover, pressed; // 1 the fold button, 2 the close button, 3 the gear
 
     public Panel(Shell shell)
     {
         this.shell = shell;
-        ear = new Ear(this, (text, final) => Run($"SleeperState.heard({JsonSerializer.Serialize(text)}, {(final ? "true" : "false")})"),
-            why => Run($"SleeperState.failed({JsonSerializer.Serialize(why)})"));
-        Text = "SleeperState";
+        ear = new Ear(this, (text, final) => Run($"TaskTuxedo.heard({JsonSerializer.Serialize(text)}, {(final ? "true" : "false")})"),
+            why => Run($"TaskTuxedo.failed({JsonSerializer.Serialize(why)})"));
+        Text = "TaskTuxedo";
         Icon = Shell.AppIcon();
         BackColor = Paper;
         StartPosition = FormStartPosition.Manual;
@@ -68,7 +69,7 @@ class Panel : Form
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            MessageBox.Show("SleeperState needs Microsoft's WebView2 runtime. The page to install it opens now.", "SleeperState");
+            MessageBox.Show("TaskTuxedo needs Microsoft's WebView2 runtime. The page to install it opens now.", "TaskTuxedo");
             Process.Start(new ProcessStartInfo("https://go.microsoft.com/fwlink/p/?LinkId=2124703") { UseShellExecute = true });
             shell.Quit();
             return;
@@ -110,7 +111,7 @@ class Panel : Form
         if (uri.StartsWith("https://www.antreaskouloumis.com")) Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
     }
 
-    public void ShowSettings() { Run("SleeperState.settings()"); }
+    public void ShowSettings() { Run("TaskTuxedo.settings()"); }
 
     public static void Serve(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
     {
@@ -127,20 +128,20 @@ class Panel : Form
 
     /// <summary>The same object the Android app gives the page. It answers at once from a copy of the settings.</summary>
     string Bridge() => $$"""
-        window.SleeperStateApp = (() => {
+        window.TaskTuxedoApp = (() => {
           const v = {{Values()}}, send = (name, value) => chrome.webview.postMessage({ name, value });
-          const set = (name) => (value) => { v[name] = value; send(name, value); if (window.SleeperState) SleeperState.drawPhone(); };
+          const set = (name) => (value) => { v[name] = value; send(name, value); if (window.TaskTuxedo) TaskTuxedo.drawPhone(); };
           return {
             kind: () => 'pc', name: () => v.name, buzz() {}, ready() {}, canHear: () => v.hear, listen: () => send('listen', ''), hush: () => send('hush', ''), brief: (s) => send('brief', s), hide: () => send('hide', ''), fitPane: (width, height) => send('pane', { width, height }), relay: () => v.relay, setRelay: set('relay'),
             bubble: () => v.bubble, setBubble: set('bubble'), startup: () => v.startup, setStartup: set('startup'),
             big: () => v.big, setBig: set('big'), place: () => v.place, setPlace: set('place'), link: () => v.link, setLink: set('link'),
-            tell(next) { Object.assign(v, next); if (window.SleeperState) SleeperState.drawPhone(); },
+            tell(next) { Object.assign(v, next); if (window.TaskTuxedo) TaskTuxedo.drawPhone(); },
           };
         })();
         """;
 
     /// <summary>Hands the page the settings again after a change outside it.</summary>
-    public void Tell() { if (web != null) _ = web.CoreWebView2.ExecuteScriptAsync($"window.SleeperStateApp && SleeperStateApp.tell({Values()})"); }
+    public void Tell() { if (web != null) _ = web.CoreWebView2.ExecuteScriptAsync($"window.TaskTuxedoApp && TaskTuxedoApp.tell({Values()})"); }
 
     void Handle_(string json)
     {
@@ -166,9 +167,10 @@ class Panel : Form
 
     int S(float v) => (int)MathF.Round(v * DeviceDpi / 96);
     int Head => big ? 0 : S(HeadHeight);
-    Rectangle CloseSpot => new(ClientSize.Width - S(15 + 31), S(3), S(30), S(26));
-    Rectangle FoldSpot => new(ClientSize.Width - S(15 + 63), S(3), S(30), S(26));
-    Rectangle GearSpot => new(ClientSize.Width - S(15 + 95), S(3), S(30), S(26));
+    // The close button is as far from the side as from the top. Folded, the arrow is narrower, so a number fits beside it. Same in LaunchWick and RibbonFeed.
+    Rectangle CloseSpot => new(ClientSize.Width - S(33), S(3), S(30), S(26));
+    Rectangle FoldSpot => open ? new(ClientSize.Width - S(65), S(3), S(30), S(26)) : new(ClientSize.Width - S(57), S(3), S(24), S(26));
+    Rectangle GearSpot => new(ClientSize.Width - S(97), S(3), S(30), S(26));
     Rectangle MarkSpot => new(S(10), 0, S(32), S(HeadHeight));
 
     public void Set(Brief? next) { brief = next; Look(); Invalidate(); }
@@ -185,8 +187,8 @@ class Panel : Form
 
     void Tip()
     {
-        string next = hover == 1 ? open ? "Fold" : "Unfold" : hover == 2 ? "Close SleeperState" : hover == 3 ? "Settings"
-            : brief == null ? "SleeperState" : brief.Open == 0 ? "Nothing to report" : Words(brief);
+        string next = hover == 1 ? open ? "Fold" : "Unfold" : hover == 2 ? "Close TaskTuxedo" : hover == 3 ? "Settings"
+            : brief == null ? "TaskTuxedo" : brief.Open == 0 ? "Nothing to report" : Words(brief);
         if (next != tip) tips.SetToolTip(this, tip = next);
     }
 
@@ -201,26 +203,32 @@ class Panel : Form
         g.DrawImage(mark, S(26) - size / 2, S(16) - size / 2, size, size);
         using var bold = new Font(TextFont, 9.5f * DeviceDpi / 72, GraphicsUnit.Pixel);
         const TextFormatFlags middle = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
-        int x = S(42), wide = TextRenderer.MeasureText(g, "SleeperState", bold, Size.Empty, middle).Width;
-        TextRenderer.DrawText(g, "SleeperState", bold, new Rectangle(x, S(1), wide, S(HeadHeight)), Bone, middle);
-        x += wide + S(6);
+        int x = S(42), wide = TextRenderer.MeasureText(g, "TaskTuxedo", bold, Size.Empty, middle).Width;
+        TextRenderer.DrawText(g, "TaskTuxedo", bold, new Rectangle(x, S(1), wide, S(HeadHeight)), Bone, middle);
+        x += wide + S(3);
+        bool room = true;
         bool clean = brief is { Open: 0 };
         if (brief != null && !clean)
         {
             using var small = new Font(TextFont, S(11), GraphicsUnit.Pixel);
             string text = open ? Words(brief) : brief.Open.ToString();
             int pill = Math.Max(S(16), TextRenderer.MeasureText(g, text, small, Size.Empty, middle).Width + S(8));
-            using var back = new SolidBrush(brief.Late > 0 ? Late : Signal);
-            using var shape = new GraphicsPath();
-            int high = S(16), top = (S(HeadHeight) - high) / 2;
-            shape.AddArc(x, top, high, high, 90, 180);
-            shape.AddArc(x + pill - high, top, high, high, 270, 180);
-            shape.CloseFigure();
-            g.FillPath(back, shape);
-            TextRenderer.DrawText(g, text, small, new Rectangle(x, top, pill, high), Room, middle | TextFormatFlags.HorizontalCenter);
+            room = open || x + pill <= FoldSpot.Left;
+            if (room || !over)
+            {
+                using var back = new SolidBrush(brief.Late > 0 ? Late : Signal);
+                using var shape = new GraphicsPath();
+                int high = S(16), top = (S(HeadHeight) - high) / 2;
+                shape.AddArc(x, top, high, high, 90, 180);
+                shape.AddArc(x + pill - high, top, high, high, 270, 180);
+                shape.CloseFigure();
+                g.FillPath(back, shape);
+                TextRenderer.DrawText(g, text, small, new Rectangle(x, top, pill, high), Room, middle | TextFormatFlags.HorizontalCenter);
+            }
         }
         if (open) Button(g, GearSpot, "\uE713", hover == 3 ? Line : null);
-        Button(g, FoldSpot, open ? "\uE70D" : "\uE70E", hover == 1 ? Line : null);
+        // The arrow always shows. Only a number too wide to stand beside it takes its place, until the mouse is on the tab.
+        if (room || over) Button(g, FoldSpot, open ? "\uE70D" : "\uE70E", hover == 1 ? Line : null);
         Button(g, CloseSpot, "\uE8BB", hover == 2 ? CloseHover : null);
         if (!open) return;
         using var edge = new SolidBrush(Line);
@@ -237,6 +245,8 @@ class Panel : Form
 
     int Under(Point p) => big ? 0 : FoldSpot.Contains(p) ? 1 : CloseSpot.Contains(p) ? 2 : open && GearSpot.Contains(p) ? 3 : 0;
 
+    void Over(bool now) { if (now == over) return; over = now; Invalidate(); }
+
     void Hover(int now)
     {
         if (now == hover) return;
@@ -246,8 +256,8 @@ class Panel : Form
         Invalidate();
     }
 
-    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Hover(Under(e.Location)); }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover(0); }
+    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Over(true); Hover(Under(e.Location)); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Over(false); Hover(0); }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {

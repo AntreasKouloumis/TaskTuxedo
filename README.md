@@ -1,6 +1,6 @@
-<p align="center"><img src=".github/icon.png" width="96" alt="SleeperState"></p>
+<p align="center"><img src=".github/icon.png" width="96" alt="TaskTuxedo"></p>
 
-# SleeperState
+# TaskTuxedo
 
 **You've been activated, snoozing is treason.**
 
@@ -37,7 +37,7 @@ A to-do list you talk to. Hold the bubble, say what has to be done and by when, 
 - It needs Android 12 or newer to dictate, with a speech recognizer that works offline. Android downloads English once.
 - It uses the internet only to reach a connected PC.
 
-To build it, install [Android Studio](https://developer.android.com/studio) and run `android\build.bat`. It leaves `SleeperState.apk` in this folder, signed with your PC's debug key.
+To build it, install [Android Studio](https://developer.android.com/studio) and run `android\build.bat`. It leaves `TaskTuxedo.apk` in this folder, signed with your PC's debug key.
 
 ## Windows app
 
@@ -45,7 +45,7 @@ To build it, install [Android Studio](https://developer.android.com/studio) and 
 - Hold the talk key to speak. The recognizer that is part of Windows listens, without internet. It understands less than the one on the phone.
 - **Big window** and **Start with Windows** are in the settings. The icon beside the clock can quit the app.
 
-To build it, install the [.NET SDK](https://dotnet.microsoft.com/download) 9 or newer and run `windows\build.bat`. It leaves `SleeperState.exe` in this folder and starts it. The app needs the .NET 9 desktop runtime and Microsoft's WebView2, which is part of Windows 11.
+To build it, install the [.NET SDK](https://dotnet.microsoft.com/download) 9 or newer and run `windows\build.bat`. It leaves `TaskTuxedo.exe` in this folder and starts it. The app needs the .NET 9 desktop runtime and Microsoft's WebView2, which is part of Windows 11.
 
 ## Connect the PC and the phone
 
@@ -73,7 +73,7 @@ Open `index.html`. There is no microphone there, so open **Test lab** in the set
 | `windows/` | The Windows app: `Panel.cs` is the tab and the page, `Ear.cs` listens, `Pane.cs` shows the settings |
 | `android/` | The Android app: `Ear.kt` listens, `BubbleService.kt` is the bubble, `Nags.kt` the reminders, `Link.kt` the connection |
 
-`node --test` runs the tests. `Source/SleeperState.py` draws the icon in Blender.
+`node --test` runs the tests. `Source/TaskTuxedo.py` draws the icon in Blender.
 
 ## License
 

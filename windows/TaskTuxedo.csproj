@@ -5,8 +5,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>SleeperState</AssemblyName>
-    <RootNamespace>SleeperState</RootNamespace>
+    <AssemblyName>TaskTuxedo</AssemblyName>
+    <RootNamespace>TaskTuxedo</RootNamespace>
     <Version>0.1.0</Version>
     <Company>Antreas Kouloumis</Company>
     <ApplicationIcon>app.ico</ApplicationIcon>

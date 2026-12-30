@@ -185,3 +185,11 @@ test('an objective goes where you put it, also between two with the same time', 
   assert.equal(L.open(L.merge(before, s), now, 'day').map((x) => x.text).join(''), 'WCB');
   L.undo(s, now + 20, L.undoOf(before, s)); assert.equal(names(), 'ABC'); assert.equal(names('week'), 'W');
 });
+test('what the app saved as SleeperState is copied once, and the old entries stay', () => {
+  const map = new Map([['sleeperstate', '{"tasks":[]}'], ['sleeperstate.quiet', '1'], ['sleeperstate.nomusic', '0'], ['other', 'x'], ['tasktuxedo.nomusic', '1']]);
+  const store = { get length() { return map.size; }, key: (i) => [...map.keys()][i], getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) };
+  L.adopt(store);
+  assert.equal(map.get('tasktuxedo'), '{"tasks":[]}'); assert.equal(map.get('tasktuxedo.quiet'), '1');
+  assert.equal(map.get('tasktuxedo.nomusic'), '1', 'the new one is kept'); assert.equal(map.get('sleeperstate'), '{"tasks":[]}');
+  map.set('tasktuxedo', 'newer'); L.adopt(store); assert.equal(map.get('tasktuxedo'), 'newer'); assert.equal(map.size, 7);
+});

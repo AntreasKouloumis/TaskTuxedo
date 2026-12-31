@@ -4,7 +4,7 @@
 
 **You've been activated, snoozing is treason.**
 
-A to-do list you talk to. Hold the bubble, say what has to be done and by when, let go. Your voice never leaves the device.
+SNOOZE is the Society for Normal, Ordinary, Obedient, Zero-change Existence. It wants nothing to ever change, and you are the one agent it could never put to sleep. TaskTuxedo is a to-do list you talk to, and everything you finish is an action against it. Hold the bubble, say what has to be done and by when, let go. Your voice never leaves the device.
 
 ## Say it
 
@@ -22,13 +22,29 @@ A to-do list you talk to. Hold the bubble, say what has to be done and by when, 
 - Tap and hold it to pick it up. The screen splits into four corners, for immediate, tonight, this week and long game, each with its list. The bright line shows where it lands, so one drop sets both the pile and the order.
 - Tap the round arrow and say the objective again. It stops listening when you are silent, or when you tap. You can also hold the arrow while you talk.
 - Swipe an objective to the right, or drop it onto the talk key, to burn it. A swipe also burns a finished one, here and in the log. A burned objective is gone for good and never shows in the log. The **Undo** key beside **Log** works for six seconds.
-- Every objective pays hush money: 100 in the last hour, 200 tonight, 300 this week, 500 in the long game, and 50 when it is late. So finishing early pays more. The Secret Objective pays 1,000, the golden one 2,500, and an empty list pays 500 once a day.
-- Each one you finish within an hour of the last raises the multiplier, up to 5x. By luck an objective turns critical and pays 2, 5 or 20 times as much. An undo takes the money back, and so does burning.
+- Every objective pays actions: 2 in the last hour, 4 tonight, 6 this week, 10 in the long game, and 1 when it is late. So finishing early pays more. The first three you file in a day pay 1 each, the Secret Objective pays 20, the golden one 50, and an empty list 10 once a day.
+- Each one you finish within an hour of the last raises the multiplier, up to 5x. By luck an objective turns critical and pays 2, 5 or 20 times as much. An undo takes the actions back, and so does burning.
 - The music gets tenser as a deadline comes closer, and stops while you dictate. **Sound** and **Music** have their own switches in the settings.
 - **Objectives** in the settings lists the open and the finished ones. Change the words or the deadline, or remove one. A deadline chosen for a finished one opens it again. Nothing changes before you save.
 - **Log** on the walkie-talkie lists what you finished on every day of the past year, with the time, on the PC and on the phone.
 - Every day brings one sealed **Secret Objective** that pushes you out of your comfort zone, from push-ups and cold showers to a fast or a 5 km run. You do it alone, without talking to anyone. You may ask for new orders once, and they come in a new sealed envelope. **Undo** on a finished one seals it again. It burns at midnight. Edit the pool in the settings, under **Secret**. **Reset** there brings back the original pool and a new sealed envelope for today.
 - Finish it, and a **Golden Objective** arrives: a harder one of the same kind, until the same midnight. One you wrote yourself comes back twice as hard.
+
+## The Status Quo
+
+- The meter starts every day at 100%. A finished objective takes off 15 points, the Secret Objective 30, and a late one adds 10.
+- The day is yours when the meter is below 50% at midnight, or when everything due today is done and you took at least one action. At 0% SNOOZE goes off the air for the night.
+- A midnight report tells you how the day ended. Lose it, and SNOOZE writes that you are no longer a threat.
+
+## The Agent
+
+Tap the Agent at the top for the streak, the year, the wardrobe and the achievements.
+
+- **Daily goal:** win the day against the Status Quo. Every day you reach it, your streak grows by one.
+- **Alibi:** a freeze for 60 actions. It covers a missed day by itself, or you set it ahead for a holiday. You start with one, every tenth streak day adds one, and you can hold three.
+- **Streak rewards:** 10 days bring the Purple Bow Tie, 100 the Golden Walkie-Talkie, 365 the X-Ray Glasses and 1,000 the Invisible Suit. Nothing buys them.
+- **Wardrobe:** hats, glasses, tuxedos and radios, with nobody visible inside.
+- **Achievements:** five, each with actions and one thing to wear.
 
 ## Android app
 
@@ -61,7 +77,9 @@ Open `index.html`. There is no microphone there, so open **Test lab** in the set
 
 | File | What it holds |
 |---|---|
-| `logic.js` | Deadlines, piles, hush money and the Secret Objective, without any screen code |
+| `logic.js` | Deadlines, piles, actions, the Status Quo and the Secret Objective, without any screen code |
+| `game.js`, `play.js`, `doll.js` | What all VitaGrade apps share: streak, freezes, heat map, wallet and achievements, the window that shows them, and the 3D character |
+| `hero.js` | The Agent, the wardrobe and the achievements |
 | `speech.js` | Turns what was said into objectives, with plain rules |
 | `sync.js`, `sync.html` | The encrypted link between the PC and the phone |
 | `qr.js` | Draws the code that the phone scans |

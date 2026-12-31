@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- SNOOZE is the opponent now. Its Status Quo meter starts each day at 100%, and every finished objective pushes it down. A midnight report tells you who won.
+- Objectives pay actions in place of hush money. What you earned before is converted: 50 hush money are one action.
+- The Agent has a wardrobe with 25 hats, glasses, tuxedos and radios.
+- A streak of won days, with rewards at 10, 100, 365 and 1,000 days, and Alibis that cover a missed one.
+- A year of days on the Surveillance Map, and five achievements.
+
 ## 0.1.0
 
 - The app is called TaskTuxedo now. It was SleeperState before. The Windows app copies the old objectives on its first start, and the phone gets them from the PC after pairing.

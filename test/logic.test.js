@@ -3,6 +3,8 @@ const assert = require('node:assert');
 require('../logic.js');
 const L = globalThis.Logic;
 // 23 December 2026 is a Wednesday
+// Three objectives a day pay one action each for being filed, which most tests leave out
+const paid = (s) => L.points(s) - s.tasks.reduce((n, t) => n + (t.filed || 0), 0);
 const at = (d, h = 9, m = 0) => new Date(2026, 11, d, h, m).getTime();
 
 test('an objective lands in the pile it was given, on every day of the month', () => {
@@ -105,29 +107,29 @@ test('early pays more than late, and each one within the hour pays more', () => 
   assert.deepEqual(got, [500, 300 * 2, 200 * 3, 100 * 4]);
   assert.deepEqual(L.combo(s, at(1, 9, 3)), { n: 5, left: L.HOUR });
   assert.equal(L.combo(s, at(1, 10, 3)).n, 1);
-  assert.equal(L.worth(left, at(33)), 50);
-  assert.equal(L.points(s), 2100);
+  assert.equal(L.worth(left, at(33)), 1);
+  assert.equal(paid(s), 42);
 });
 test('an undo takes the points and the multiplier back, and keeps the critical', () => {
   const s = L.freshState(), a = L.add(s, at(1), 'a'), b = L.add(s, at(1), 'b');
   assert.equal(L.toggle(s, at(1), a.id, five).points, 1000);
   L.toggle(s, at(1), a.id);
-  assert.equal(L.points(s), 0); assert.equal(L.combo(s, at(1)).n, 1);
+  assert.equal(paid(s), 0); assert.equal(L.combo(s, at(1)).n, 1);
   assert.equal(L.toggle(s, at(1), a.id, plain).points, 1000);
   L.scrub(s, at(1, 10), a.id);
-  assert.equal(L.points(s), 0, 'burned points are gone');
+  assert.equal(paid(s), 0, 'burned actions are gone'); assert.equal(L.points(s), 1, 'only the other one was filed');
   assert.ok(b);
 });
 test('clearing everything pays once a day', () => {
   const s = L.freshState();
   const one = (d, h) => { const t = L.add(s, at(d, h), 'x'); return L.toggle(s, at(d, h), t.id, plain).bonus; };
-  assert.deepEqual([one(1, 9), one(1, 14), one(2, 9)], [L.CLEAR, 0, L.CLEAR]);
+  assert.deepEqual([one(1, 9), one(1, 14), one(2, 9)], [500, 0, 500]);
 });
 test('the Secret Objective pays, and not twice', () => {
   const s = L.freshState(); L.wake(s, at(1));
-  L.endSecret(s, at(1), true, five); assert.equal(L.points(s), 5000);
+  L.endSecret(s, at(1), true, five); assert.equal(L.points(s), 100);
   L.endSecret(s, at(1) + 1, false); assert.equal(L.points(s), 0);
-  L.endSecret(s, at(1) + 2, true, plain); assert.equal(L.points(s), 5000);
+  L.endSecret(s, at(1) + 2, true, plain); assert.equal(L.points(s), 100);
 });
 test('a finished Secret Objective brings a harder one of the same kind', () => {
   for (const kind of Object.values(L.ORDERS)) for (const text of kind.pool) {
@@ -141,9 +143,9 @@ test('a finished Secret Objective brings a harder one of the same kind', () => {
 test('the golden one pays, can be taken back, and stays the same', () => {
   const s = L.freshState(); L.wake(s, at(1)); L.endSecret(s, at(1), true, plain);
   const { text } = L.goldOf(s), before = structuredClone(s);
-  L.endGold(s, at(1) + 1, true, plain); assert.equal(L.points(s), 1000 + 2500 * 2); assert.equal(L.log(s)[0].tasks.length, 2);
+  L.endGold(s, at(1) + 1, true, plain); assert.equal(L.points(s), 20 + 50 * 2); assert.equal(L.log(s)[0].tasks.length, 2);
   assert.deepEqual(L.merge(before, s), L.merge(s, before)); assert.ok(L.goldOf(L.merge(before, s)).done);
-  L.endGold(s, at(1) + 2, false); assert.equal(L.points(s), 1000); assert.equal(L.goldOf(s).read, false);
+  L.endGold(s, at(1) + 2, false); assert.equal(L.points(s), 20); assert.equal(L.goldOf(s).read, false);
   L.endGold(s, at(1) + 3, true, plain); L.endSecret(s, at(1) + 4, false); assert.equal(L.points(s), 0); assert.equal(L.goldOf(s), null);
   L.endSecret(s, at(1) + 5, true, () => .99); assert.equal(L.goldOf(s).text, text); assert.equal(L.goldOf(s).done, 0);
 });
@@ -192,4 +194,36 @@ test('what the app saved as SleeperState is copied once, and the old entries sta
   assert.equal(map.get('tasktuxedo'), '{"tasks":[]}'); assert.equal(map.get('tasktuxedo.quiet'), '1');
   assert.equal(map.get('tasktuxedo.nomusic'), '1', 'the new one is kept'); assert.equal(map.get('sleeperstate'), '{"tasks":[]}');
   map.set('tasktuxedo', 'newer'); L.adopt(store); assert.equal(map.get('tasktuxedo'), 'newer'); assert.equal(map.size, 7);
+});
+
+test('filing pays one action for the first three of a day, and burning takes it back', () => {
+  const s = L.freshState(), ids = [1, 2, 3, 4].map((n) => L.add(s, at(1), `${n}`).id);
+  assert.equal(L.points(s), 3);
+  L.scrub(s, at(1), ids[0]); assert.equal(L.points(s), 2);
+  L.add(s, at(2), 'next day'); assert.equal(L.points(s), 3);
+});
+test('the Status Quo falls with each finished one and rises with a late one', () => {
+  const s = L.freshState(), quo = (h, m = 0) => L.quoNow(s, at(1, h, m)).quo; L.wake(s, at(1));
+  const ids = ['a', 'b', 'c', 'd'].map((x) => L.add(s, at(1), x, 'month').id), soon = L.add(s, at(1), 'soon', 'hour');
+  assert.equal(quo(9), 100);
+  L.toggle(s, at(1, 9), ids[0], plain); L.toggle(s, at(1, 9), ids[1], plain); assert.equal(quo(9, 30), 70);
+  assert.equal(quo(11), 80, 'one is late');
+  L.endSecret(s, at(1, 11), true, plain); assert.equal(L.quoNow(s, at(1, 11)).met, false);
+  L.toggle(s, at(1, 12), ids[2], plain); assert.deepEqual([quo(12), L.quoNow(s, at(1, 12)).met], [35, true]);
+  assert.ok(soon);
+});
+test('a day also counts when everything due is done, and keeps its result after a burn', () => {
+  const s = L.freshState(); s.game = Game.begin(Game.fresh(), L.dayKey(at(1))); L.wake(s, at(1));
+  const t = L.add(s, at(1), 'only one', 'day'); L.add(s, at(1), 'later', 'month');
+  assert.equal(L.quoNow(s, at(1)).met, false);
+  L.toggle(s, at(1, 10), t.id, plain); assert.deepEqual([L.quoNow(s, at(1, 10)).quo, L.quoNow(s, at(1, 10)).met], [85, true]);
+  L.wake(s, at(2)); L.scrub(s, at(2), t.id);
+  const day = L.daily(s, at(2)).of(L.dayKey(at(1))); assert.equal(day.met, true); assert.equal(day.quo, 85);
+  assert.equal(Game.streak(s.game, L.daily(s, at(2)), L.dayKey(at(2))).n, 1);
+  L.wake(s, at(4)); assert.equal(Game.streak(s.game, L.daily(s, at(4)), L.dayKey(at(4))).kinds.get(L.dayKey(at(2))), 'ice');
+});
+test('an older version without the game is not asked again', () => {
+  const s = L.freshState(); L.add(s, at(1), 'x'); L.wake(s, at(1)); L.wake(s, at(2)); const { game, ...old } = structuredClone(s); assert.ok(game);
+  assert.equal(L.missing(L.merge(s, old), old, true), null);
+  Game.buyFreeze(s.game, 60, at(2), 60, 1, 'f'); assert.ok(L.missing(L.merge(s, structuredClone({ ...old, game })), { ...old, game }, true));
 });

@@ -48,16 +48,36 @@
   function say(text, ms = 3500) { print(text); clearTimeout(lineTimer); lineTimer = setTimeout(() => { lineTimer = 0; print(logOn ? logLine() : standing()); }, ms); }
   function logLine() { const n = state.tasks.filter((t) => !t.gone && t.done).length, today = state.tasks.filter((t) => !t.gone && t.done && L.dayKey(t.done) === L.dayKey(now())).length; return n ? `${n} finished. ${today} today.` : 'Nothing finished yet.'; }
 
-  // ---- Hush money ----
+  // ---- Actions, the currency SNOOZE fears ----
   const many = (n) => n.toLocaleString('en-US');
   const WINS = ['Clean work.', 'Textbook.', 'No witnesses.', 'They never saw you.', 'We deny everything.', 'Nobody will ever know.', 'Smooth.', 'As ordered.', 'Consider it buried.'];
   // The score on the glass lags behind while coins are on their way to it
+  const purse = () => Game.wallet(Game.revive(state.game), L.points(state)).have;
   let shown$ = 0, flying = 0, chain = 1;
-  function drawScore(v, hot) { shown$ = v; Holo.score(v, hot); $('points').textContent = `${many(v)} in hush money`; }
+  function drawScore(v, hot) { shown$ = v; Holo.score(v, hot); $('points').textContent = `${many(v)} actions`; }
   function drawChain() { const { n, left } = L.combo(state, now()); Holo.combo(n, left); chain = n; $('times').textContent = n > 1 ? `next one pays ${n} times` : ''; }
+  /** The Status Quo of today. At 0% SNOOZE goes off the air. */
+  let quoWas = null;
+  function drawQuo() {
+    const d = L.quoNow(state, now()), box = $('quo'), day = L.dayKey(now()); box.children[0].style.transform = `scaleX(${d.quo / 100})`; box.classList.toggle('won', d.met); box.setAttribute('aria-valuenow', d.quo);
+    box.lastElementChild.textContent = d.quo <= 0 ? 'SNOOZE is off the air' : `${d.quo}%${d.met ? ', day won' : ''}`; box.title = 'Below 50% by midnight, or everything due today done, wins the day';
+    if (quoWas && quoWas.day === day && quoWas.quo !== d.quo) { box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit'); if (d.quo <= 0) setTimeout(() => { stamp('Off the air'); spill(50); say('SNOOZE lost the signal. The Status Quo is dead.', 9000); game.mood('win'); }, 1700); else if (d.met && !quoWas.met) setTimeout(() => { game.mood('win'); say('Day won. SNOOZE is losing its grip.', 6000); }, 900); }
+    quoWas = { day, ...d };
+  }
+  /** After midnight: how yesterday ended, once on each device. */
+  function report() {
+    const today = L.dayKey(now()), day = Game.addDays(today, -1), key = KEY + '.report', view = game.view(), kind = view.kinds.get(day); let seen = '';
+    if (lab ? report.lab === day : false) return; try { seen = lab ? '' : localStorage.getItem(key) || ''; if (!lab) localStorage.setItem(key, day); } catch { return; } report.lab = day;
+    if (seen >= day || !kind || day < state.game.from) return;
+    const d = L.dayOf(state, day), { quo } = L.daily(state, now()).of(day), paid = state.tasks.filter((t) => t.done && !t.gone && L.dayKey(t.done) === day).reduce((n, t) => n + L.earned(t), 0), rows = [['Finished', many(d.done)], ['Actions', many(paid)], ['Status Quo', `${Math.round(quo)}%`]];
+    if (kind === 'met') game.tell({ top: 'Midnight report', title: quo <= 0 ? 'SNOOZE is off the air' : 'Day won', text: `${view.n} ${view.n === 1 ? 'day' : 'days'} in a row. They are getting nervous.`, rows, close: 'Back to work', mood: 'win' });
+    else if (kind === 'ice') game.tell({ top: 'Midnight report', title: 'Alibi used', text: 'SNOOZE cannot prove you were gone. Your streak is safe.', rows, close: 'I was never here', tone: '#7cc9f5' });
+    else game.tell({ top: 'A letter from SNOOZE', title: 'Dear citizen,', text: ['Thank you for your continued inactivity. You are no longer a threat.', 'Society for Normal, Ordinary, Obedient, Zero-change Existence'], rows, close: 'We will see about that', mood: 'sad', tone: '#ff5a6e' });
+  }
+
   /** Pays out [n] at a point of the screen: a hit that everything feels, and coins that fly into the score. It gets wilder with the multiplier. */
   function reward(n, x, y, { crit = 1, combo = 1, pink = false, bonus = 0 } = {}) {
-    const big = crit > 1, to = Fx.middle($('score')), from = shown$, end = L.points(state) - bonus, coins = Math.min(26, 8 + Math.round(Math.sqrt(n) / 2.5) + (big ? 6 : 0)), left = $('score').getBoundingClientRect().left + 19, wild = combo - 1;
+    const big = crit > 1, to = Fx.middle($('score')), from = shown$, end = purse() - bonus / L.UNIT, force = n * L.UNIT, coins = Math.min(26, 8 + Math.round(Math.sqrt(force) / 2.5) + (big ? 6 : 0)), left = $('score').getBoundingClientRect().left + 19, wild = combo - 1;
     Sound.hit(wild, crit); buzz(big ? [90, 40, 60, 30, 60, 30, 220] : [80, 25, 45, 25, 20]);
     Fx.stop(big ? 130 : 75); Holo.shock(x, y, (big ? 1.5 : 1) + wild * .12); if (!Stage.calm.matches) $('flash').animate([{ opacity: big ? .4 : .2 }, { opacity: 0 }], 240);
     Fx.shake(big ? 1.5 + Math.min(1, crit / 12) : .7 + wild * .1); Holo.blaze(x, y, big, pink || big); Fx.ring(x, y, big ? 460 : 230, big ? '#ff6ac0' : '#58b4ff'); Fx.ring(x, y, big ? 260 : 110, '#fff');
@@ -66,7 +86,7 @@
     if (wild) { const at = Fx.middle($('combo')), color = ['#8d6bff', '#a86bff', '#d95cff', '#ff5ab4'][wild - 1]; for (let i = 0; i < Math.min(3, wild); i++) Fx.bolt(x, y, at, .7 + wild * .15, color); Fx.sparks(...at, 8 + wild * 5, .5, ['#fff', color]); Sound.zap(wild); }
     if (big) spill(12 + crit);
     // With a stamp in the middle of the screen, the number goes below it
-    Fx.text(big || pink ? innerWidth / 2 : x, big || pink ? innerHeight * .42 + 88 : y - 30, `+${many(n)}`, Math.min(62, 28 + Math.sqrt(n) * .75), big ? '#ff5ab4' : '#4db2ff');
+    Fx.text(big || pink ? innerWidth / 2 : x, big || pink ? innerHeight * .42 + 88 : y - 30, `+${many(n)}`, Math.min(62, 28 + Math.sqrt(force) * .75), big ? '#ff5ab4' : '#4db2ff');
     flying++; const mine = flying;
     Fx.fly(x, y, [Math.min(to[0], left), to[1]], coins, (i, all) => {
       if (!flying) return;
@@ -74,7 +94,7 @@
       if (i === all - 1) { Sound.cash(); buzz(25); Fx.ring(left, to[1], 80, '#ffb648'); Fx.sparks(left, to[1], 18, .5, ['#fff', '#ffd27a', '#ff9a2e']); }
     });
     // Whatever got lost on the way is there in the end
-    setTimeout(() => { if (mine === flying) { flying = 0; drawScore(L.points(state), 0); } }, 2300);
+    setTimeout(() => { if (mine === flying) { flying = 0; if (game.update().length) report.badge = 1; drawScore(purse(), 0); } }, 2300);
   }
   /** Coins rain onto the walkie-talkie. */
   function spill(n) { Fx.rain(n, $('radio').getBoundingClientRect().top, Sound.clink); }
@@ -130,7 +150,7 @@
     if (L.wake(state, now())) save();
     const open = L.open(state, now()), left = L.endOfDay(now()) + 1 - now(), hours = Math.floor(left / L.HOUR);
     $('count').textContent = open.length; $('left').textContent = `${hours} hours ${Math.floor((left - hours * L.HOUR) / 60000)} minutes`;
-    Holo.numbers(open.length, open.some((t) => L.late(t, now())), left); drawChain(); if (!flying) drawScore(L.points(state), 0);
+    Holo.numbers(open.length, open.some((t) => L.late(t, now())), left); drawChain(); if (!flying) game.update(); if (!flying) drawScore(purse(), 0); drawQuo(); report();
     Sound.mood(strain(open));
     if (!lineTimer) print(logOn ? logLine() : standing());
     const parts = logOn ? logPiles() : L.PILES.map((pile) => {
@@ -158,9 +178,9 @@
   function orders(x, gold) {
     const text = make('p', 'order', x.text), acts = make('div', 'acts');
     if (x.done) acts.append(button('Undo', '', gold ? undoGold : undoSecret));
-    else if (gold) acts.append(button('Done, +2,500', 'go', doneGold), button('Undo the first', '', undoSecret));
+    else if (gold) acts.append(button(`Done, +${L.GOLD}`, 'go', doneGold), button('Undo the first', '', undoSecret));
     else {
-      acts.append(button('Done, +1,000', 'go', doneSecret));
+      acts.append(button(`Done, +${L.SECRET}`, 'go', doneSecret));
       if (!x.swapped && state.pool.length > 1) acts.append(button('New orders', '', swapSecret));
     }
     const head = make('h2', '', `${gold ? 'Golden' : 'Secret'} Objective${x.done ? ' complete' : ''}`); if (!x.done) head.append(make('span', 'burns', burns()));
@@ -192,7 +212,7 @@
     clearTimeout(later); later = setTimeout(bringGold, 3900);
     flying = flying || .5; L.endSecret(state, now(), true); save(); drawAll(); Holo.twirl(2); Holo.flare(); offerUndo(null, undoSecret);
     const got = L.find(state, `secret-${state.secret.day}`), [x, y] = Fx.middle($('secret')); flying = Math.floor(flying);
-    stamp(got.crit > 1 ? `${got.crit}x critical` : 'Objective complete'); setTimeout(() => reward(got.points, x, y, { ...got, pink: true }), 230);
+    stamp(got.crit > 1 ? `${got.crit}x critical` : 'Objective complete'); setTimeout(() => reward(got.points / L.UNIT, x, y, { ...got, bonus: 0, pink: true }), 230);
     if (got.crit > 1) setTimeout(() => stamp('Objective complete'), 1900); else { clearTimeout(later); later = setTimeout(bringGold, 2400); }
   }
   const GILT = ['#fff', '#ffd27a', '#ff9a2e'];
@@ -206,7 +226,7 @@
   function doneGold() {
     flying = flying || .5; L.endGold(state, now(), true); save(); drawAll(); Holo.twirl(3); Holo.flare(); offerUndo(null, undoGold);
     const got = L.find(state, `gold-${state.secret.day}`), [x, y] = Fx.middle($('secret')); flying = Math.floor(flying);
-    stamp(got.crit > 1 ? `${got.crit}x critical` : 'Pure gold'); spill(40); Fx.sparks(x, y, 60, 1.2, GILT); setTimeout(() => reward(got.points, x, y, { ...got, pink: true }), 230);
+    stamp(got.crit > 1 ? `${got.crit}x critical` : 'Pure gold'); spill(40); Fx.sparks(x, y, 60, 1.2, GILT); setTimeout(() => reward(got.points / L.UNIT, x, y, { ...got, bonus: 0, pink: true }), 230);
     if (got.crit > 1) setTimeout(() => stamp('Pure gold'), 1900);
   }
   function swapSecret() {
@@ -238,13 +258,13 @@
     // The bar slams down and the slab jumps
     const r = li.querySelector('.text').getBoundingClientRect(), pane = li.getBoundingClientRect();
     setTimeout(() => { const y = r.top + r.height / 2; Fx.chips(r.right, y, 16, '#5b2fb0'); Fx.glass(r.right, y, pane, 26 + got.combo * 4); Fx.chips(r.left + r.width / 2, y, 10, '#2a1650', .7);
-      reward(points, Math.min(innerWidth - 90, Math.max(innerWidth / 2, r.right)), y, got); say(`${WINS[Math.floor(Math.random() * WINS.length)]}${got.combo > 1 ? ` ${got.combo}x.` : ''}`);
+      reward(points / L.UNIT, Math.min(innerWidth - 90, Math.max(innerWidth / 2, r.right)), y, got); say(`${WINS[Math.floor(Math.random() * WINS.length)]}${got.combo > 1 ? ` ${got.combo}x.` : ''}`);
       if (crit > 1) setTimeout(() => stamp(`${crit}x critical`), 140); // after the moment in which everything stands still
     }, 110);
     setTimeout(() => {
       paint();
       if (L.open(state, now()).length) return;
-      setTimeout(() => { stamp('All clear'); spill(44); if (bonus && got.done) setTimeout(() => reward(bonus, innerWidth / 2, innerHeight * .5, { combo: got.combo, pink: true }), 230); }, crit > 1 ? 1500 : 500);
+      setTimeout(() => { stamp('All clear'); spill(44); if (bonus && got.done) setTimeout(() => reward(bonus / L.UNIT, innerWidth / 2, innerHeight * .5, { combo: got.combo, pink: true }), 230); }, crit > 1 ? 1500 : 500);
     }, 340);
     offerUndo(before);
   }
@@ -420,7 +440,7 @@
     /** How much of the page lies behind Android's navigation bar, in CSS pixels. */
     bar(px) { document.documentElement.style.setProperty('--bar', `${px}px`); Holo.changed(); },
     settings: () => openSettings(),
-    back() { const d = ['pair', 'settings'].map($).find((x) => x.open); if (d) d.close(); return !!d; },
+    back() { if (game.close()) return true; const d = ['pair', 'settings'].map($).find((x) => x.open); if (d) d.close(); return !!d; },
   };
 
   // ---- Settings ----
@@ -650,6 +670,12 @@
       addEventListener('keydown', (e) => { if (e.key === 'Escape' && !window.TaskTuxedo.back()) phone.hide(); });
     }
   }
+
+  // ---- The Agent ----
+  const game = Play.open({
+    hero: Hero, name: 'TaskTuxedo', place: $('heroSpot'), get: () => state, save, now, lab: () => lab, changed() { if (!flying) drawScore(purse(), 0); },
+    sound: { key: () => Sound.thump(), buy: () => Sound.cash(), win: () => Sound.rise(), no: () => Sound.no() },
+  });
 
   // ---- Start ----
   try { L.adopt(localStorage); } catch { /* storage is off */ }

@@ -1,5 +1,7 @@
 // Objectives, their deadlines and the daily Secret Objective, without any screen code.
+if (typeof module !== 'undefined') require('./game.js');
 (function (root) {
+  const Game = root.Game;
   const MINUTE = 60e3, HOUR = 60 * MINUTE;
   const PILES = ['hour', 'day', 'week', 'month'];
   // Things you do alone, for yourself, and would rather not. Finishing one brings a golden one of the same kind, which is harder than all of them.
@@ -67,6 +69,11 @@
   ];
   // What an objective pays before the multiplier and a critical. Finishing it early pays more.
   const WORTH = { hour: 100, day: 200, week: 300, month: 500 }, LATE = 50, SECRET = 1000, GOLD = 2500, CLEAR = 500, COMBO_MAX = 5;
+  // Until 31 Dec 2026 the pay was 50 times as high. What is stored keeps that scale, so old and new versions agree, and one action is 50 of it.
+  // The first three objectives you file in a day pay one action each.
+  const UNIT = 50, FILED = 3;
+  // How far one finished objective pushes the Status Quo down, and a late one up
+  const PUSH = 15, SHOVE = 30, SLIP = 10, WON = 50;
   const pad = (n) => String(n).padStart(2, '0');
   const dayKey = (now) => { const d = new Date(now); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   /** The last millisecond of the day that lies [days] after now. Built from the calendar, so a clock change does not move it. */
@@ -89,7 +96,7 @@
     return task.due <= endOfDay(now, 7) ? 'week' : 'month';
   }
 
-  const freshState = () => ({ v: 2, tasks: [], pool: [...POOL], poolAt: 0, secret: null, used: [] });
+  const freshState = () => ({ v: 2, tasks: [], pool: [...POOL], poolAt: 0, secret: null, used: [], game: Game.fresh() });
 
   /** What was saved, with anything missing filled in. */
   function revive(text) {
@@ -98,8 +105,8 @@
       if (!s || !Array.isArray(s.tasks)) return freshState();
       // The first version numbered its objectives, which two devices would both do
       const tasks = s.tasks.map((t) => (typeof t.id === 'number' ? { ...t, id: `${t.made.toString(36)}-${t.id}`, at: t.done || t.made } : t));
-      const { v, pool, poolAt, secret, used } = { ...freshState(), ...s };
-      return renew({ v: Math.max(2, v), tasks: tasks.sort(byId), pool, poolAt, secret: secret && { at: 0, ...secret }, used });
+      const { v, pool, poolAt, secret, used, game } = { ...freshState(), ...s };
+      return renew({ v: Math.max(2, v), tasks: tasks.sort(byId), pool, poolAt, secret: secret && { at: 0, ...secret }, used, game: Game.revive(game) });
     } catch { return freshState(); }
   }
 
@@ -141,6 +148,7 @@
   /** [when] is a pile or an exact time. */
   function add(s, now, text, when) {
     const task = { id: newId(now), text, made: now, due: typeof when === 'number' ? when : dueFor(when || 'day', now), done: 0, at: now };
+    if (s.tasks.filter((t) => t.filed && dayKey(t.made) === dayKey(now)).length < FILED) task.filed = 1;
     s.tasks.push(task);
     s.tasks.sort(byId);
     return task;
@@ -185,8 +193,43 @@
   }
   // The first roll is kept, so undoing and finishing again cannot fish for a better one
   function payFor(s, now, old, base, roll = Math.random) { const crit = (old && old.crit) || critical(roll()), { n } = combo(s, now); return { crit, combo: n, points: base * n * crit }; }
-  const points = (s) => s.tasks.reduce((sum, t) => sum + (t.done || t.gone ? (t.points || 0) + (t.bonus || 0) : 0), 0);
-  const earned = (t) => (t.done ? (t.points || 0) + (t.bonus || 0) : 0);
+  /** All actions ever earned: filed, finished, cleared. */
+  const points = (s) => s.tasks.reduce((sum, t) => sum + (t.filed || 0) + (t.done || t.gone ? (t.points || 0) + (t.bonus || 0) : 0) / UNIT, 0);
+  const earned = (t) => (t.done ? ((t.points || 0) + (t.bonus || 0)) / UNIT : 0);
+  /** What it would pay now, before the multiplier. */
+  const offer = (task, now) => worth(task, now) / UNIT;
+
+  // ---- The Status Quo ----
+  // SNOOZE wants every day to look like the last one. The meter starts at 100% and what you finish pushes it down.
+  /** How the day [day] stands or stood: { quo, done, clear, met }. */
+  function dayOf(s, day, now = Infinity) {
+    const end = endOfDay(Game.dateOf(day).getTime()), start = endOfDay(Game.dateOf(day).getTime(), -1) + 1; let done = 0, quo = 100, open = 0;
+    for (const t of s.tasks) {
+      if (t.gone) continue;
+      if (t.done >= start && t.done <= end) { done++; quo -= t.secret ? SHOVE : PUSH; }
+      if (t.secret || t.made > end || t.due > end) continue;
+      if (!t.done || t.done > end) open++;
+      if (t.due >= start && t.due < now && (!t.done || t.done > t.due)) quo += SLIP;
+    }
+    quo = Math.max(0, Math.min(100, quo)); const clear = done > 0 && !open;
+    return { quo, done, clear, met: quo < WON || clear };
+  }
+  const quoNow = (s, now) => dayOf(s, dayKey(now), now);
+  // A day is written down as 1 to 101 when it was won, by how far the meter fell, and as less than 1 when it was not
+  const grade = (d) => (d.met ? 1 + (100 - d.quo) : Math.min(.99, (100 - d.quo) / 100));
+  const daily = (s, now = Date.now()) => {
+    const g = Game.revive(s.game), today = dayKey(now), dates = s.tasks.filter((t) => t.done && !t.gone).map((t) => dayKey(t.done)).concat(Object.keys(g.days));
+    return {
+      first: dates.reduce((a, b) => (a && a < b ? a : b), ''),
+      of(day) { const kept = g.days[day] || 0, live = day === today ? grade(quoNow(s, now)) : kept ? 0 : grade(dayOf(s, day)), v = Math.max(kept, live); return { v: v >= 1 ? 1 : v, met: v >= 1, rest: false, quo: v >= 1 ? 101 - v : 100 - v * 100 }; },
+    };
+  };
+  /** Writes down how the past days ended, because burned objectives take their history with them. */
+  function closeDays(s, now) {
+    const g = s.game = Game.begin(Game.revive(s.game), dayKey(now)); let changed = false;
+    for (let day = Game.addDays(dayKey(now), -1), i = 0; day >= g.from && i < 60; day = Game.addDays(day, -1), i++) { const v = grade(dayOf(s, day)); if (v > (g.days[day] || 0)) { Game.close(g, day, v); changed = true; } }
+    return changed;
+  }
   /** Into another pile, or to another place in its own. [at] is how many of the others stand before it. */
   function move(s, now, id, pile, at) {
     const t = find(s, id); if (!t) return t;
@@ -237,10 +280,11 @@
     const day = dayKey(now), old = s.secret;
     // The other device can be a time zone ahead
     if (old && old.day >= day && (old.text || !s.pool.length)) return false;
+    closeDays(s, now);
     s.tasks = s.tasks.flatMap((t) => {
       if (!(t.gone || t.done) || t.at > now - (t.done ? 365 : 30) * 24 * HOUR) return [t];
       // Forgotten, but its points still count
-      const kept = (t.points || 0) + (t.bonus || 0); return kept ? [{ id: t.id, gone: true, at: t.at, points: kept }] : [];
+      const kept = (t.points || 0) + (t.bonus || 0) + (t.filed || 0) * UNIT; return kept ? [{ id: t.id, gone: true, at: t.at, points: kept }] : [];
     });
     // Not a change of yours, so an order opened on the other device wins. An empty device stays below 0, so a new phone never replaces the order of the PC.
     const empty = !s.tasks.length && !s.poolAt, text = draw(s, roll);
@@ -316,14 +360,14 @@
     // The list of used ones belongs to the order that wins
     const one = { secret: a.secret, used: a.used }, two = { secret: b.secret, used: b.used }, x = a.secret, y = b.secret;
     const order = !x || !y ? (x ? one : y ? two : either(one, two)) : x.at < 0 !== y.at < 0 ? (y.at < 0 ? one : two) : x.day !== y.day ? (x.day > y.day ? one : two) : x.at !== y.at ? (x.at > y.at ? one : two) : either(one, two);
-    return structuredClone({ v: 2, tasks: [...tasks.values()].sort(byId), pool: pool.pool, poolAt: pool.poolAt, ...order });
+    return structuredClone({ v: 2, tasks: [...tasks.values()].sort(byId), pool: pool.pool, poolAt: pool.poolAt, ...order, game: Game.merge(a.game, b.game) });
   }
 
   /** What the other device still misses after its message, or null. Objectives it did not send count only when it sent [all]. */
   function missing(merged, theirs, all) {
     const known = new Map(theirs.tasks.map((t) => [t.id, t]));
     const tasks = merged.tasks.filter((t) => (known.has(t.id) ? !same(t, known.get(t.id)) : all));
-    return tasks.length || !same({ ...merged, tasks: 0 }, { ...theirs, tasks: 0 }) ? { ...merged, tasks } : null;
+    return tasks.length || !same({ ...merged, tasks: 0, game: 0 }, { ...theirs, tasks: 0, game: 0 }) || !Game.agrees(merged.game, theirs.game) ? { ...merged, tasks } : null;
   }
 
   /** What the bubble and the reminders need while no page is running. */
@@ -344,5 +388,5 @@
     return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
   }
 
-  root.Logic = { PILES, POOL, CLEAR, worth, combo, points, earned, HOUR, dayKey, endOfDay, endOfMonth, dueFor, pileOf, freshState, revive, adopt, add, find, late, open, redacted, log, clock, endSecret, goldOf, setGold, endGold, reroll, ORDERS, toggle, move, scrub, change, setPool, undoOf, undo, wake, setSecret, swap, same, merge, missing, brief, left };
+  root.Logic = { PILES, POOL, CLEAR: CLEAR / UNIT, UNIT, SECRET: SECRET / UNIT, GOLD: GOLD / UNIT, dayOf, quoNow, daily, closeDays, worth: offer, combo, points, earned, HOUR, dayKey, endOfDay, endOfMonth, dueFor, pileOf, freshState, revive, adopt, add, find, late, open, redacted, log, clock, endSecret, goldOf, setGold, endGold, reroll, ORDERS, toggle, move, scrub, change, setPool, undoOf, undo, wake, setSecret, swap, same, merge, missing, brief, left };
 })(globalThis);

@@ -54,7 +54,7 @@
   // The score on the glass lags behind while coins are on their way to it
   const purse = () => Game.wallet(Game.revive(state.game), L.points(state)).have;
   let shown$ = 0, flying = 0, chain = 1;
-  function drawScore(v, hot) { shown$ = v; Holo.score(v, hot); $('points').textContent = `${many(v)} actions`; }
+  function drawScore(v, hot) { shown$ = v; Holo.score(v, hot); $('points').textContent = Game.short(v); }
   function drawChain() { const { n, left } = L.combo(state, now()); Holo.combo(n, left); chain = n; $('times').textContent = n > 1 ? `next one pays ${n} times` : ''; }
   /** The Status Quo of today. At 0% SNOOZE goes off the air. */
   let quoWas = null;
@@ -77,7 +77,7 @@
 
   /** Pays out [n] at a point of the screen: a hit that everything feels, and coins that fly into the score. It gets wilder with the multiplier. */
   function reward(n, x, y, { crit = 1, combo = 1, pink = false, bonus = 0 } = {}) {
-    const big = crit > 1, to = Fx.middle($('score')), from = shown$, end = purse() - bonus / L.UNIT, force = n * L.UNIT, coins = Math.min(26, 8 + Math.round(Math.sqrt(force) / 2.5) + (big ? 6 : 0)), left = $('score').getBoundingClientRect().left + 19, wild = combo - 1;
+    const big = crit > 1, to = Fx.middle($('coin')), from = shown$, end = purse() - bonus / L.UNIT, force = n * L.UNIT, coins = Math.min(26, 8 + Math.round(Math.sqrt(force) / 2.5) + (big ? 6 : 0)), left = to[0], wild = combo - 1;
     Sound.hit(wild, crit); buzz(big ? [90, 40, 60, 30, 60, 30, 220] : [80, 25, 45, 25, 20]);
     Fx.stop(big ? 130 : 75); Holo.shock(x, y, (big ? 1.5 : 1) + wild * .12); if (!Stage.calm.matches) $('flash').animate([{ opacity: big ? .4 : .2 }, { opacity: 0 }], 240);
     Fx.shake(big ? 1.5 + Math.min(1, crit / 12) : .7 + wild * .1); Holo.blaze(x, y, big, pink || big); Fx.ring(x, y, big ? 460 : 230, big ? '#ff6ac0' : '#58b4ff'); Fx.ring(x, y, big ? 260 : 110, '#fff');
@@ -88,7 +88,7 @@
     // With a stamp in the middle of the screen, the number goes below it
     Fx.text(big || pink ? innerWidth / 2 : x, big || pink ? innerHeight * .42 + 88 : y - 30, `+${many(n)}`, Math.min(62, 28 + Math.sqrt(force) * .75), big ? '#ff5ab4' : '#4db2ff');
     flying++; const mine = flying;
-    Fx.fly(x, y, [Math.min(to[0], left), to[1]], coins, (i, all) => {
+    Fx.fly(x, y, to, coins, (i, all) => {
       if (!flying) return;
       drawScore(Math.max(shown$, Math.round(from + (end - from) * (i + 1) / all)), .9); Sound.coin(i); if (i % 4 === 3) buzz(8);
       if (i === all - 1) { Sound.cash(); buzz(25); Fx.ring(left, to[1], 80, '#ffb648'); Fx.sparks(left, to[1], 18, .5, ['#fff', '#ffd27a', '#ff9a2e']); }
@@ -614,7 +614,7 @@
   let sure = 0;
   function drawPhone() {
     $('bubbleRow').children[0].textContent = onPc ? 'Tab on the screen' : 'Bubble';
-    if (onPc) document.body.classList.toggle('barred', !phone.big());
+    if (onPc) document.body.classList.toggle('barred', !phone.bare());
     else if ($('settings').open && was) { $('bubble').checked = was.bubble = phone.bubble(); $('nags').checked = was.nags = phone.nags(); }
     clearTimeout(sure); sure = 0;
     const link = phone.link() && JSON.parse(phone.link()), on = onPc ? linkOn : JSON.parse(phone.status()).on;

@@ -14,28 +14,25 @@ button, input, select { font: inherit; color: inherit; }
 /* The scene is drawn by gl.js and holo.js. This page only lays things out and holds the words, which holo.js puts onto the objects. */
 #sky, #scene { position: fixed; inset: 0; width: 100%; height: 100%; }
 #app { position: relative; height: 100dvh; max-width: 620px; margin: 0 auto; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; padding: max(8px, env(safe-area-inset-top)) 14px max(var(--bar, 0px), env(safe-area-inset-bottom)); }
-/* The radar with the open objectives. Beside it the hush money, below that the time until midnight and the multiplier. holo.js writes them like a readout on a terminal. */
-#app > header { display: grid; grid-template: 44px 24px / 68px auto minmax(0, 1fr) 58px 40px; column-gap: 10px; align-items: stretch; height: 92px; padding: 8px 12px 16px 14px; }
-#open, #clock, #score, #combo { display: flex; align-items: center; white-space: pre; font: 400 23px/1 "Cascadia Mono", Consolas, "Roboto Mono", "Droid Sans Mono", monospace; color: #b3a7d2; }
-#open span, #clock span, #score span, #combo span { padding: 2px 4px; }
-#open { --tone: 166 107 255; grid-area: 1 / 1 / 3 / 2; position: relative; align-self: center; width: 68px; height: 68px; justify-content: center; font-size: 27px; color: #f0e8ff; } #open span { position: relative; padding: 1px 3px; border-radius: 4px; text-shadow: 0 0 7px #0a0416, 0 0 3px #0a0416; }
-#score { grid-area: 1 / 2 / 2 / 4; min-width: 0; padding-left: 43px; font-size: 32px; color: #f6c96f; } #clock { grid-area: 2 / 2; justify-self: start; font-size: 16px; } #combo { grid-area: 2 / 3; justify-self: start; font-size: 16px; } #gear { grid-area: 1 / 5; } #heroSpot { --hero: 60px; grid-area: 1 / 4 / 3 / 5; align-self: end; justify-self: center; margin-bottom: -5px; }
+/* The radar with the open objectives. Beside it the time until midnight and the multiplier, below them the Status Quo. holo.js writes them like a readout on a terminal. */
+#app > #under { grid-row: 1; display: grid; grid-template: 26px 20px / 58px auto minmax(0, 1fr); gap: 4px 12px; align-content: center; height: 72px; padding: 0 14px 0 10px; }
+#open, #clock, #combo { display: flex; align-items: center; white-space: pre; font: 400 23px/1 "Cascadia Mono", Consolas, "Roboto Mono", "Droid Sans Mono", monospace; color: #b3a7d2; }
+#open span, #clock span, #combo span { padding: 2px 4px; }
+#open { --tone: 166 107 255; grid-area: 1 / 1 / 3 / 2; position: relative; align-self: center; width: 58px; height: 58px; justify-content: center; font-size: 25px; color: #f0e8ff; } #open span { position: relative; padding: 1px 3px; border-radius: 4px; text-shadow: 0 0 7px #0a0416, 0 0 3px #0a0416; }
+#clock { grid-area: 1 / 2; font-size: 18px; } #combo { grid-area: 1 / 3; justify-self: end; font-size: 18px; }
 .late #open { --tone: 255 72 84; color: #ffd0d0; }
 /* The radar turns in the page, not in the 3D scene, so the scene can rest meanwhile. Each objective is a dot that lights up when the beam passes. */
 #dish { position: absolute; inset: 3px; border-radius: 50%; overflow: hidden; background: linear-gradient(rgb(var(--tone) / .3), rgb(var(--tone) / .3)) center / 1px 100% no-repeat, linear-gradient(rgb(var(--tone) / .3), rgb(var(--tone) / .3)) center / 100% 1px no-repeat, radial-gradient(circle closest-side, rgb(var(--tone) / .16) 32%, rgb(var(--tone) / .5) 34% 36%, rgb(var(--tone) / .08) 38% 65%, rgb(var(--tone) / .5) 67% 69%, rgb(var(--tone) / .05) 71%); }
 #dish > i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgb(var(--tone) / 0) 55%, rgb(var(--tone) / .75) 99.4%, #fff 99.6%); animation: sweep 3.6s linear infinite; }
 #dish > b { position: absolute; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 5px 1px rgb(var(--tone)); animation: blip 3.6s linear infinite; }
 @keyframes sweep { to { transform: rotate(1turn); } } @keyframes blip { 0% { opacity: 1; } 70%, 99% { opacity: .18; } }
-/* The same gear as in HabitHell */
-#gear { width: 44px; height: 44px; padding: 0; display: grid; place-content: center; border: 0; border-radius: 8px; background: none; color: #b3a6d6; cursor: pointer; } #gear svg { width: 27px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-#gear:hover { background: rgb(166 107 255 / .18); color: #fff; }
 
 /* What SNOOZE wants: a day like the last one. It falls with everything you finish, and below the mark in the middle the day is won. */
-#quo { grid-row: 2; grid-column: 1; align-self: start; position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; height: 20px; margin: 4px 12px 0; padding: 0 9px; overflow: hidden; border-radius: 7px; background: #0b0717; box-shadow: inset 0 0 0 1px rgb(166 107 255 / .45); font-size: 14px; line-height: 1; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+#quo { grid-area: 2 / 2 / 3 / 4; position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; height: 20px; padding: 0 9px; overflow: hidden; border-radius: 7px; background: #0b0717; box-shadow: inset 0 0 0 1px rgb(166 107 255 / .45); font-size: 14px; line-height: 1; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 #quo i { position: absolute; inset: 0; background: linear-gradient(90deg, #7d1230, #e2334f); transform-origin: 0 50%; transition: transform .7s cubic-bezier(.3, 1.5, .5, 1), filter .4s; } #quo.won i { background: linear-gradient(90deg, #3b1f78, #a05cff); } #quo s { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgb(255 255 255 / .75); }
 #quo b, #quo em { position: relative; font-style: normal; font-weight: 700; } #quo.hit { animation: quo .5s; } @keyframes quo { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 .dragging #quo { visibility: hidden; } @media (prefers-reduced-motion: reduce) { #quo i { transition: none; } #quo.hit { animation: none; } }
-#secret { --h: clamp(124px, 15.5vh, 146px); position: relative; justify-self: center; width: min(100% - 12px, 420px); height: var(--h); margin: 34px 0 3px; touch-action: none; cursor: grab; } #secret:active { cursor: grabbing; }
+#secret { --h: clamp(124px, 15.5vh, 146px); position: relative; justify-self: center; width: min(100% - 12px, 420px); height: var(--h); margin: 14px 0 3px; touch-action: none; cursor: grab; } #secret:active { cursor: grabbing; }
 .env, .card3 { position: absolute; inset: 0; border-radius: 14px; }
 .print { position: absolute; inset: auto 24px 11px 31px; display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: #e9deff; text-shadow: 0 1px 4px #0a0416; }
 .card3 { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 11px 24px 13px; transform-style: preserve-3d; }
@@ -69,7 +66,7 @@ button, input, select { font: inherit; color: inherit; }
 #ghost { position: fixed; z-index: 9; left: 0; top: 0; max-width: 78vw; min-height: 52px; display: flex; align-items: center; padding: 10px 20px; border-radius: 17px; background: rgb(38 20 84 / .88); color: #fff; font-size: 18px; font-weight: 700; line-height: 1.2; pointer-events: none; }
 
 /* While you carry an objective, everything above the radio becomes four big corners to drop it into. */
-#app > header { grid-row: 1; } #secret { grid-row: 2; } #desk { grid-row: 3; } #radio { grid-row: 4; } #app > * { grid-column: 1; }
+#secret { grid-row: 2; } #desk { grid-row: 3; } #radio { grid-row: 4; } #app > * { grid-column: 1; }
 #corners { grid-row: 1 / 4; z-index: 4; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; pointer-events: none; } .dragging #corners { pointer-events: auto; }
 #corners section { position: relative; min-width: 0; min-height: 0; padding: 12px 14px; font-size: 14px; line-height: 1.2; color: #d9cdf5; text-shadow: 0 1px 4px #0a0416; }
 #corners h3 { margin-bottom: 7px; font-size: 21px; line-height: 23px; color: #fff; } #corners h3 span { display: block; font-size: 13px; line-height: 15px; font-weight: 400; color: #a99bd0; }
@@ -88,7 +85,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Without 3D graphics the same page stays readable. */
 .flat #corners { display: none; } .flat.dragging #corners { display: grid; } .flat #corners section { visibility: visible !important; border-radius: 16px; background: #231839; } .flat #corners .over { background: #6a35c9; }
-.flat { background: #0b0814; } .flat .row, .flat .card3, .flat .env, .flat #lcd, .flat #talk, .flat #undo, .flat #log, .flat #app > header, .flat .acts button { background: #231839; border-radius: 10px; margin-bottom: 4px; } .flat #dossier { overflow-y: auto; touch-action: auto; } .flat #dish { display: none; } .flat #count, .flat #left, .flat #points, .flat #times { position: static; width: auto; height: auto; clip-path: none; margin-right: 6px; }
+.flat { background: #0b0814; } .flat .row, .flat .card3, .flat .env, .flat #lcd, .flat #talk, .flat #undo, .flat #log, .flat #under, .flat .acts button { background: #231839; border-radius: 10px; margin-bottom: 4px; } .flat #dossier { overflow-y: auto; touch-action: auto; } .flat #dish { display: none; } .flat #count, .flat #left, .flat #times { position: static; width: auto; height: auto; clip-path: none; margin-right: 6px; }
 @media (max-width: 385px) { #radio { grid-template-columns: minmax(0, 1fr) 52px 52px; column-gap: 9px; } }
 @media (max-height: 700px) { .order { font-size: 17px; } #talk { height: 52px; } #radio { padding-bottom: 26px; } }
 
@@ -137,8 +134,16 @@ dialog .shut:hover { background-color: #c42b1c; color: #fff; }
 .entries .x { min-width: 0; min-height: 28px; padding: 0; border-color: transparent; background: none; color: var(--ash); font-size: 18px; line-height: 1; } .entries .x:hover { background: var(--line); color: #fff; }
 .help { margin-bottom: 14px; color: var(--ash); }
 #pair .body { padding-bottom: 24px; } #code { display: block; width: 100%; border-radius: 6px; image-rendering: pixelated; }
-/* In the Windows app each one is a window of its own, and the gear sits in the title bar. */
-body.barred #gear { display: none; } body.barred #app > header { grid-template-columns: 68px minmax(0, 1fr) auto 0; } body.barred #combo { margin-right: 12px; }
+/* The top bar, the same in all eight apps: the currency on the left, the menu and the character on the right. Everything else sits below it. */
+:root { --barY: max(15px, calc(env(safe-area-inset-top) + 7px)); } #app { padding-top: calc(var(--barY) + 54px); }
+#app > #topBar { position: absolute; grid-area: auto; z-index: 4; inset: var(--barY) 14px auto; height: 44px; min-height: 0; margin: 0; padding: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; box-shadow: none; }
+#coin { flex: none; width: 40px; height: 40px; } #coin canvas { display: block; width: 100%; height: 100%; } #heroSpot { flex: none; }
+#app > #topBar > #points { flex: 1; min-width: 0; font: 700 32px/44px Bahnschrift, "Roboto Condensed", sans-serif-condensed, "Arial Narrow", sans-serif; font-stretch: 75%; font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: 0 50%; color: var(--play); }
+#topBar .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#gear { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-content: center; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; } #gear:hover { background: rgb(255 255 255 / .12); }
+#gear svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+/* The title bar of the Windows window has a gear of its own. */
+body.barred { --barY: 8px; } body.barred #gear { display: none; }
 body.window { background: #0f1417; } body.window dialog { position: static; width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
 body.window header { -webkit-app-region: drag; } body.window header button { -webkit-app-region: no-drag; } body.window .body { flex-grow: 1; }
 #pagePool { position: relative; min-height: 400px; } #quotes { position: absolute; inset: 0; } .entries { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -157,5 +162,4 @@ dialog textarea, dialog input { -webkit-user-select: text; user-select: text; }
 }
 @media (max-width: 759px) and (max-height: 600px) { body:not(.window) #settings nav svg, body:not(.window) #settings .credit { display: none; } body:not(.window) #settings footer { padding-block: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } #dish > i, #dish > b { animation: none; } }
-/* The Agent needs his place in the header. On the narrowest phones the envelope alone tells how long the day still is. */
-@media (max-width: 430px) { #app #clock, #app #combo { font-size: 14px; } } @media (max-width: 385px) { #app #clock { display: none; } }
+@media (max-width: 385px) { #app #clock, #app #combo { font-size: 16px; } }

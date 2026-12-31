@@ -117,11 +117,9 @@
   function measure() {
     dirty = false; W2 = innerWidth / 2; H2 = innerHeight / 2;
     fit($('line'), 38, 9);
-    // The money is as big as its place allows
-    { const el = $('score'), words = el.lastElementChild; el.style.fontSize = ''; const room = el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft); if (words.offsetWidth > room) el.style.fontSize = `${Math.max(15, Math.floor(32 * room / words.offsetWidth))}px`; }
     // A mission of your own that is too long even in small letters gets a taller card
     box.style.removeProperty('--h'); { const p = cardEl?.querySelector('.order'); if (p && !cardEl.classList.contains('secretive')) { fit(p, p.clientHeight, card.done ? 11 : 13); const more = p.scrollHeight - p.clientHeight; if (more > 1 && !card.done) box.style.setProperty('--h', `${box.offsetHeight + more}px`); } }
-    at.head = place(app.firstElementChild); at.corners = [...$('corners').children].map(place); for (const id of ['open', 'clock', 'gear', 'score', 'combo', 'secret', 'desk', 'radio', 'lcd', 'undo', 'log', 'talk']) at[id] = place($(id)); at.foot = place($($('talk').hidden ? 'lab' : 'talk'));
+    at.head = place($('under')); at.corners = [...$('corners').children].map(place); for (const id of ['open', 'clock', 'coin', 'combo', 'secret', 'desk', 'radio', 'lcd', 'undo', 'log', 'talk']) at[id] = place($(id)); at.foot = place($($('talk').hidden ? 'lab' : 'talk'));
     const top = place(list), local = (el) => { const p = place(el); return { x: p.x, y: p.y - (top.y - top.h / 2), w: p.w, h: p.h }; };
     const kept = new Map();
     for (const el of list.querySelectorAll('.row')) {
@@ -364,7 +362,7 @@
     stick($('talk'), k.x - W2, k.y - H2, K, 4.5, text);
   }
 
-  // ---- The panel on top: a readout like on a terminal. The words are plain text, and only the coin is an object. ----
+  // ---- The panel on top: a readout like on a terminal. The words are plain text. ----
   const numbers = { late: false }, purse = { v: null, hot: 0, turn: 0, goal: 0 }, chain = { n: 1, share: 0 };
   /** Writes into the readout. [mark] lights up what is new for a moment, like a selected line. */
   function write(id, text, mark) {
@@ -372,21 +370,21 @@
     if (mark && !first && !calm.matches && !el.getAnimations().length) el.animate([{ background: '#b7a6e6', color: '#120a26' }, { background: '#b7a6e600' }], { duration: 480, easing: 'steps(5)' });
   }
   function drawHead(dt, dim) {
-    const o = at.open, c = at.clock, g = at.gear, p = at.head, m = at.score, q = at.combo, M = all(cam, move(0, 0, nod.z), rotX(3)), glow = clamp(1 - gloom.v * 1.3, 0, 1), tone = numbers.late ? RED : VIOLET;
+    const o = at.open, c = at.clock, p = at.head, m = at.coin, q = at.combo, M = all(cam, move(0, 0, nod.z), rotX(3)), glow = clamp(1 - gloom.v * 1.3, 0, 1), tone = numbers.late ? RED : VIOLET;
     spring(nod, 'z', 0, dt, 240, 13);
     // One pane carries it all
     shadow(all(M, move(p.x - W2 + 8, p.y - H2 + 22, -60)), p.w * .98, p.h * .9, .7 * dim);
     put(...slab(p.w, p.h, 3.4, 18, 1.1), all(M, move(p.x - W2, p.y - H2, 1)), { ...GLASS, r: 18, half: [p.w / 2, p.h / 2], kind: 9, spot: [18, 1, chain.n > 1 ? chain.share : 0, 1], glow: tint(tone, .12 + purse.hot * .22), see: true, dim });
-    for (const [id, a] of [['open', o], ['clock', c], ['score', m], ['combo', q], ['gear', g]]) if (a.w) stick($(id), a.x - W2, a.y - H2, mul(M, move(a.x - W2, a.y - H2)), 2, glow);
+    for (const [id, a] of [['open', o], ['clock', c], ['combo', q]]) if (a.w) stick($(id), a.x - W2, a.y - H2, mul(M, move(a.x - W2, a.y - H2)), 2, glow);
     // The radar: a dark dish in a steel ring. Its beam and its dots are in the page.
     { const R = all(M, move(o.x - W2, o.y - H2)), r = o.w / 2; put('dish', () => solid(disc(r - 1, 48), 5, 1, 2), R, { base: [.022, .014, .050, 1], mat: [.12, 1, .3, 0], glow: tint(tone, .05), dim }); put('dishRim', () => tube(ring(r - .5, 56), 2.6, 2, true, 10), R, { ...METAL, glow: tint(tone, .10), dim }); glowAt(mul(R, move(0, 0, 3)), r * 1.5, r * 1.5, tone, .16 * glow); }
-    // The hush money. Its coin turns over for each one that arrives.
+    // The coin in the top bar. It turns over for each one that arrives.
     purse.hot *= Math.exp(-4 * dt); if (purse.hot < .01) purse.hot = 0; else moving = true;
-    const sy = m.y - H2, left = m.x - m.w / 2 - W2, near = 1 - 20 / EYE; // it floats in front of the glass, but lines up with its number
-    spring(purse, 'turn', purse.goal, dt, 70, 12); glowAt(all(M, move(left + 19, sy, 3)), 44 + purse.hot * 20, 44 + purse.hot * 20, AMBER, (.14 + purse.hot * .5) * glow);
+    const sy = m.y - H2, sx = m.x - W2, near = 1 - 20 / EYE; // it floats in front of everything, but lines up with its number
+    spring(purse, 'turn', purse.goal, dt, 70, 12); glowAt(all(cam, move(sx, sy, 3)), 44 + purse.hot * 20, 44 + purse.hot * 20, AMBER, (.14 + purse.hot * .5) * glow);
     // It blinks now and then and follows your finger. It never falls asleep with its eye shut.
     const now = performance.now(), beat = calm.matches || now - seen > AWAKE - 500 ? 1 : now % 4300 / 240 % 2, lid = beat < 1 && now % 4300 < 740 ? Math.max(.16, Math.abs(Math.cos(beat * Math.PI))) : 1;
-    for (const [key, shape, C, how] of coin(all(M, move((left + 19) * near, sy * near, 20), rotX(look.y * -20 - 14), rotY(purse.turn + look.x * 42 + 10), grow(18 / 49 * (1 + purse.hot * .3))), lid, look, 1 + purse.hot * .45)) put(key, shape, C, { ...how, dim: glow });
+    for (const [key, shape, C, how] of coin(all(cam, move(sx * near, sy * near, 20), rotX(look.y * -20 - 14), rotY(purse.turn + look.x * 42 + 10), grow(18 / 49 * (1 + purse.hot * .3))), lid, look, 1 + purse.hot * .45)) put(key, shape, C, { ...how, dim: glow });
   }
 
   // ---- A burst of light behind a win ----
@@ -464,7 +462,7 @@
     tap() {}, busy: () => busy, changed,
     /** How many objectives are open, whether one is late, and what is left of the day. */
     numbers(n, late, ms) {
-      numbers.late = late; app.firstElementChild.classList.toggle('late', late);
+      numbers.late = late; $('under').classList.toggle('late', late);
       write('open', String(Math.min(99, n)), true);
       // One dot for each, at most twelve. Each waits until the beam, which starts at the top, has come round to it.
       const dish = $('dish'), dots = Math.min(12, n);
@@ -485,8 +483,7 @@
     score(v, hot = 0) {
       if (purse.v === v) return;
       if (hot) purse.goal += 180;
-      if (String(purse.v).length !== String(v).length) changed();
-      purse.v = v; write('score', Math.min(999999999, v).toLocaleString('en-US'), hot > 0);
+      purse.v = v;
       if (!calm.matches) purse.hot = Math.max(purse.hot, hot); Stage.wake();
     },
     /** The multiplier of the next objective, and how many milliseconds of its hour are left. The scale on the glass shows them too. */

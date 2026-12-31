@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The app can live in the VitaGrade hub, which holds the bubbles or tabs of all VitaGrade apps in one. While the hub is on, the app's own bubble or tab stays away.
+- On Windows the page opens inside the hub's window while the hub is on, so there is no second window to fold.
+- The Android app asks for notifications and the bubble after every install. It no longer skips the question when a backup restores the old answer, or when the hub opens it first.
+- The sheet has the same size and runs on behind the navigation bar in all eight apps.
+- The top bar is the same in all eight apps: the coin with what you own on the left, the menu and your character on the right. The radar, the time, the multiplier and the Status Quo share the panel below it.
 - SNOOZE is the opponent now. Its Status Quo meter starts each day at 100%, and every finished objective pushes it down. A midnight report tells you who won.
 - Objectives pay actions in place of hush money. What you earned before is converted: 50 hush money are one action.
 - The Agent has a wardrobe with 25 hats, glasses, tuxedos and radios.

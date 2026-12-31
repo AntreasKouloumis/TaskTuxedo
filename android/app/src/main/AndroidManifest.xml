@@ -14,6 +14,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <!-- The hub that can hold this bubble together with those of the other VitaGrade apps -->
+        <package android:name="com.antreaskouloumis.vitagrade" />
     </queries>
     <application
         android:allowBackup="true"
@@ -66,5 +68,10 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Open to the hub alone: every call checks who signed the app that makes it -->
+        <provider
+            android:name=".Door"
+            android:authorities="com.antreaskouloumis.tasktuxedo.door"
+            android:exported="true" />
     </application>
 </manifest>

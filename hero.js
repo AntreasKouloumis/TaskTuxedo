@@ -83,7 +83,7 @@
     });
   }
   root.Hero = {
-    name: 'The Agent', color: '#a66bff', ink: '#12071f', night: '#0b0716', low: '#3a1a86', coin: 'actions', goal: 'Status Quo below 50%, or everything due today done.', view: { at: [0, .03], zoom: .9 },
+    name: 'The Agent', color: '#a66bff', ink: '#12071f', night: '#0b0716', low: '#3a1a86', coin: 'actions', goal: 'Status Quo below 50%, or everything due today done.', view: { at: [0, .03], zoom: .9 }, small: { zoom: 2.2, at: [0, .84] },
     slots: [{ id: 'hat', name: 'Hats', view: { at: [0, 1.05], zoom: 2.3 } }, { id: 'eyes', name: 'Glasses', view: { at: [0, .78], zoom: 2.9 } }, { id: 'suit', name: 'Tuxedos', view: { at: [0, -.1], zoom: 1.35 } }, { id: 'radio', name: 'Radios', view: { at: [.66, .42], zoom: 2.7 } }],
     items, badges, earned: L.points, daily: L.daily, figure, freeze: { name: 'Alibi', a: 'an', price: 60, how: 'SNOOZE cannot prove you were gone.' },
     heat: { name: 'Surveillance Map', colors: ['#3b1f78', '#6a35c9', '#9a5cff', '#d9baff'], miss: '#1a0508' },

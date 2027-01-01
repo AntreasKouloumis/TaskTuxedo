@@ -52,12 +52,14 @@ class Panel : Form
         AutoScaleMode = AutoScaleMode.None;
         DoubleBuffered = true;
         TopMost = true;
-        ContextMenuStrip = shell.Menu();
+        ContextMenuStrip = new TabMenu(shell, this);
         hub = Hub.Watch(this, () => Badge, HubChanged);
         second.Tick += (_, _) => Look();
         frames.Tick += (_, _) => { if (Environment.TickCount64 - beating > 700) frames.Stop(); Invalidate(MarkSpot); };
         second.Start();
     }
+
+    public MenuColors MenuColors => new(Paper, Line, Bone, Ash, Signal);
 
     static bool Has(string font) { using var all = new InstalledFontCollection(); return all.Families.Any(f => f.Name == font); }
 
@@ -277,7 +279,7 @@ class Panel : Form
         SendMessage(Handle, 0xA1, 2, 0); // Windows moves it, and returns once it is dropped
         // A press that did not move it is a click
         if (Location == before) { if (!open) Unfold(); return; }
-        Dropped();
+        Dropped(before);
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -386,21 +388,18 @@ class Panel : Form
         Invalidate();
     }
 
-    /// <summary>Dropped somewhere, it belongs to the nearest corner and keeps that distance from it.</summary>
-    void Dropped()
+    /// <summary>
+    /// Dropped somewhere, it stays there as Free. The padding keeps its numbers, so picking a corner again brings back the old place.
+    /// An unfolded page that the screen edge pushed away from the tab's height leaves that height alone on a move to the side.
+    /// </summary>
+    void Dropped(Point before)
     {
         var s = shell.Settings;
         var screen = Screen.FromRectangle(Bounds);
-        var area = screen.WorkingArea;
-        s.Screen = screen.DeviceName;
-        if (s.Corner == "Free") { s.FreeLeft = Left; s.FreeBottom = Bottom; }
-        else
-        {
-            int toLeft = Left - area.Left, toRight = area.Right - Right, toTop = Top - area.Top, toBottom = area.Bottom - Bottom;
-            s.Corner = (toTop < toBottom ? "Top" : "Bottom") + (toLeft <= toRight ? "Left" : "Right");
-            s.PadX = Math.Max(0, Math.Min(toLeft, toRight)) * 96 / DeviceDpi;
-            s.PadY = Math.Max(0, Math.Min(toTop, toBottom)) * 96 / DeviceDpi;
-        }
+        int tab = s.Corner == "Free" ? s.FreeBottom : s.Corner.StartsWith("Top") ? Area.Top + S(s.PadY) + S(HeadHeight) : Area.Bottom - S(s.PadY);
+        bool aside = open && before.Y + Height != tab && Math.Abs(Top - before.Y) <= S(24) && screen.DeviceName == Screen.FromPoint(before).DeviceName;
+        s.FreeBottom = aside ? tab : Bottom;
+        (s.Screen, s.Corner, s.FreeLeft) = (screen.DeviceName, "Free", Left);
         s.Save();
         Place();
         Tell();

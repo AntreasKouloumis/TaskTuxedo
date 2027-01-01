@@ -37,6 +37,7 @@ import kotlin.math.hypot
 /**
  * The bubble over other apps: the icon in a glass ball with the number of open objectives. Holding it opens the
  * microphone, a tap opens the panel, a drag or a throw moves it, and dropping it on the cross turns it off.
+ * It holds no connection to the PC: that opens with the panel, and closes soon after it.
  */
 class BubbleService : Service() {
     private val windows by lazy { getSystemService(WindowManager::class.java) }
@@ -57,8 +58,6 @@ class BubbleService : Service() {
     private val minute = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             draw(intent.action == Intent.ACTION_TIME_TICK)
-            // What the PC did while the phone slept arrives now
-            Link.hurry()
             if (intent.action == Intent.ACTION_TIME_TICK) Nags.catchUp(context)
         }
     }
@@ -79,7 +78,6 @@ class BubbleService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        Link.hold(this, this)
         show()
         return START_STICKY
     }
@@ -87,7 +85,6 @@ class BubbleService : Service() {
     override fun onDestroy() {
         running = null
         talking = false
-        Link.release(this)
         glide.stop()
         unregisterReceiver(minute)
         bubble?.let { windows.removeView(it) }

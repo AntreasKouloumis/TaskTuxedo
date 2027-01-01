@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Every foldable tab has the same right-click menu, in its own colours: open or fold, **Settings**, **Position**, **Start with Windows** and **Quit**. The switch that shows or hides the tab is in the settings.
+- Dragging the tab switches its position to **Free** and leaves the padding alone. Picking a corner again brings the tab back to its old place.
+- The Android app saves battery. It connects to the PC when you open it, and sleeps again 15 seconds after you close it. Before, the bubble kept a connection open all day.
 - The app can live in the VitaGrade hub, which holds the bubbles or tabs of all VitaGrade apps in one. While the hub is on, the app's own bubble or tab stays away.
 - On Windows the page opens inside the hub's window while the hub is on, so there is no second window to fold.
 - The Android app asks for notifications and the bubble after every install. It no longer skips the question when a backup restores the old answer, or when the hub opens it first.

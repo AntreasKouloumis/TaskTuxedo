@@ -57,7 +57,7 @@ To build it, install [Android Studio](https://developer.android.com/studio) and 
 
 ## Windows app
 
-- A small tab in a corner of the screen shows how many objectives are open. Click it to unfold the page. Drag it, or choose its place in the settings.
+- A small tab in a corner of the screen shows how many objectives are open. Click it to unfold the page. Drag it anywhere, or right-click it to pick a corner.
 - Hold the talk key to speak. The recognizer that is part of Windows listens, without internet. It understands less than the one on the phone.
 - **Big window** and **Start with Windows** are in the settings. The icon beside the clock can quit the app.
 

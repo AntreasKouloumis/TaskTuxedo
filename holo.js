@@ -381,7 +381,7 @@
     // The coin in the top bar. It turns over for each one that arrives.
     purse.hot *= Math.exp(-4 * dt); if (purse.hot < .01) purse.hot = 0; else moving = true;
     const sy = m.y - H2, sx = m.x - W2, near = 1 - 20 / EYE; // it floats in front of everything, but lines up with its number
-    spring(purse, 'turn', purse.goal, dt, 70, 12); glowAt(all(cam, move(sx, sy, 3)), 44 + purse.hot * 20, 44 + purse.hot * 20, AMBER, (.14 + purse.hot * .5) * glow);
+    spring(purse, 'turn', purse.goal, dt, 70, 12); glowAt(all(cam, move(sx, sy, 3)), 44 + purse.hot * 20, 44 + purse.hot * 20, AMBER, (.42 + purse.hot * .5) * glow); glowAt(all(cam, move(sx, sy, 4)), 30, 30, [1, .88, .58], .5 * glow); // the glow of the halos
     // It blinks now and then and follows your finger. It never falls asleep with its eye shut.
     const now = performance.now(), beat = calm.matches || now - seen > AWAKE - 500 ? 1 : now % 4300 / 240 % 2, lid = beat < 1 && now % 4300 < 740 ? Math.max(.16, Math.abs(Math.cos(beat * Math.PI))) : 1;
     for (const [key, shape, C, how] of coin(all(cam, move(sx * near, sy * near, 20), rotX(look.y * -20 - 14), rotY(purse.turn + look.x * 42 + 10), grow(18 / 49 * (1 + purse.hot * .3))), lid, look, 1 + purse.hot * .45)) put(key, shape, C, { ...how, dim: glow });

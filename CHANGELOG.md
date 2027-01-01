@@ -9,6 +9,7 @@
 - The top bar is the same in all eight apps: the coin with what you own on the left, the menu and your character on the right. The radar, the time, the multiplier and the Status Quo share the panel below it.
 - SNOOZE is the opponent now. Its Status Quo meter starts each day at 100%, and every finished objective pushes it down. A midnight report tells you who won.
 - Objectives pay actions in place of hush money. What you earned before is converted: 50 hush money are one action.
+- The Agent is a new figure, sculpted in code like the heroes of a strategy game: big head, thick hands and painted shading. A secret agent in a tuxedo, with a tilted hat and black shades, who closes the jacket with one hand and tips the hat after a win.
 - The Agent has a wardrobe with 25 hats, glasses, tuxedos and radios.
 - A streak of won days, with rewards at 10, 100, 365 and 1,000 days, and Alibis that cover a missed one.
 - A year of days on the Surveillance Map, and five achievements.

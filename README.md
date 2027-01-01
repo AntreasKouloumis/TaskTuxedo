@@ -43,7 +43,7 @@ Tap the Agent at the top for the streak, the year, the wardrobe and the achievem
 - **Daily goal:** win the day against the Status Quo. Every day you reach it, your streak grows by one.
 - **Alibi:** a freeze for 60 actions. It covers a missed day by itself, or you set it ahead for a holiday. You start with one, every tenth streak day adds one, and you can hold three.
 - **Streak rewards:** 10 days bring the Purple Bow Tie, 100 the Golden Walkie-Talkie, 365 the X-Ray Glasses and 1,000 the Invisible Suit. Nothing buys them.
-- **Wardrobe:** hats, glasses, tuxedos and radios, with nobody visible inside.
+- **Wardrobe:** hats, glasses, tuxedos and radios.
 - **Achievements:** five, each with actions and one thing to wear.
 
 ## Android app
